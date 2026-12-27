@@ -14,6 +14,7 @@ const TRAZOS = {
   persona: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
   izquierda: 'M15 5l-7 7 7 7',
   derecha: 'M9 5l7 7-7 7',
+  cambio: 'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',
   cerrar: 'M6 6l12 12M18 6L6 18',
 };
 export function Icono({ n, color, t = 24 }: { n: keyof typeof TRAZOS; color: string; t?: number }) {
@@ -137,7 +138,11 @@ export function Movimiento({ m, onPress }: { m: Vista; onPress: () => void }) {
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.mov, { borderColor: c.linea, opacity: pressed ? 0.6 : 1 }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Texto fuerte numberOfLines={1}>{m.titulo}</Texto>
-        <Texto talla="nota" suave numberOfLines={1}>{[m.medio, m.hora?.slice(0, 5) ?? m.detalle].filter(Boolean).join(', ')}</Texto>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {m.flujo === 'interno' ? <Icono n="cambio" t={16} color={c.marca} /> : null}
+          {m.ruta ? <Texto talla="nota" fuerte numberOfLines={1} color={c.marca} style={{ flexShrink: 1 }}>{m.ruta.corta}</Texto> : null}
+          <Texto talla="nota" suave numberOfLines={1} style={{ flexShrink: m.ruta ? 0 : 1 }}>{[m.ruta ? null : m.medio, m.hora?.slice(0, 5) ?? (m.ruta ? null : m.detalle)].filter(Boolean).join(', ')}</Texto>
+        </View>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Texto fuerte={!nota} suave={!!nota} color={m.flujo === 'entrada' ? c.entra : undefined} style={m.flujo === 'anulado' && { textDecorationLine: 'line-through' }}>

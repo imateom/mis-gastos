@@ -82,7 +82,7 @@ export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
   const c = useTema(), hoy = hoyEcuador();
   const [t, ponT] = useState(tramo('mes', hoy)), [filtro, filtrar] = useState<Filtro>(filtroInicial), [buscado, buscar] = useState(''), [anotando, anotar] = useState(false), [libro, exportar] = useState<Libro | null>(null);
   const [abierto, abrir] = useState<Vista | null>(null);
-  const visibles = motor().movimientos(t).filter((m) => PASA[filtro](m) && plano(`${m.titulo} ${m.detalle ?? ''} ${m.medio}`).includes(plano(buscado.trim())));
+  const visibles = motor().movimientos(t).filter((m) => PASA[filtro](m) && plano(`${m.titulo} ${m.detalle ?? ''} ${m.medio} ${m.ruta ? `${m.ruta.corta} ${m.ruta.de} ${m.ruta.a}` : ''}`).includes(plano(buscado.trim())));
   const dias = new Map<string, Vista[]>();
   for (const m of visibles) dias.set(m.fecha, [...(dias.get(m.fecha) ?? []), m]);
   return (

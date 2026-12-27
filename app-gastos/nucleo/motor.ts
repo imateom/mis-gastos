@@ -4,6 +4,7 @@ import type { Frecuencia, Totales } from '../../lector-avisos/src/reportes.ts';
 import type { Manual } from './efectivo.ts';
 import { anterior, esFecha, hoyEcuador, sumarDias, tramo, vecino, type Periodo, type Tramo } from './fechas.ts';
 import { MARGEN_DIAS, conEfectivo, resumir, nombreGasto, vistas, type Guardado } from './reporte.ts';
+import { cuentasConocidas, type Conocida } from './ruta.ts';
 import type { Correccion, Reporte, Vista, Yo } from './tipos.ts';
 
 export interface Fuente { direccion: string; clave: string }
@@ -57,6 +58,7 @@ export class Motor {
   /** Lo último que recibió el programa de Gmail, para no mandar lo mismo cada vez. */
   private mandado = '';
   private fallaCorreo: string | null = null;
+  private conocidas: { de: Datos['movimientos']; lista: Conocida[] } | null = null;
   private dudas: { de: Datos; lista: Vista[] } | null = null;
   private enMarcha: Promise<void> | null = null;
   private fila: Promise<void> = Promise.resolve();
@@ -128,7 +130,9 @@ export class Motor {
     const l: Guardado[] = [];
     for (const [id, m] of Object.entries(d.movimientos)) if (m.fecha >= desde && m.fecha <= hasta) l.push({ ...m, id });
     const persona = { nombres: [d.nombre], cuentasPropias: d.cuentasPropias }, correcciones = new Map(Object.entries(d.correcciones));
-    const v = vistas(l, persona, correcciones, t), manuales = d.manuales ?? {};
+    // Un aviso de otra fecha puede ser el que dice de qué banco es una cuenta.
+    if (this.conocidas?.de !== d.movimientos) this.conocidas = { de: d.movimientos, lista: cuentasConocidas(Object.values(d.movimientos)) };
+    const v = vistas(l, persona, correcciones, t, this.conocidas.lista), manuales = d.manuales ?? {};
     if (!Object.keys(manuales).length) return v;
     const retiros: Guardado[] = [];
     for (const [id, m] of Object.entries(d.movimientos)) if (m.tipo === 'retiro' || m.tipo === 'retiro_fallido') retiros.push({ ...m, id });

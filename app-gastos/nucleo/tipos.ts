@@ -6,6 +6,9 @@ export type { Entidad, Flujo, Tipo };
 /** Lo que la persona puede decir de un movimiento que la app no clasificó bien. */
 export type Correccion = 'salida' | 'interno' | 'entrada';
 
+/** Por ejemplo "JA → JEP", y cada lado con su número para el detalle. */
+export interface Ruta { corta: string; de: string; a: string }
+
 export interface Vista {
   id: string;
   fecha: string;
@@ -14,6 +17,8 @@ export interface Vista {
   detalle: string | null;
   /** Cuenta o tarjeta, por ejemplo "Diners ·777". */
   medio: string;
+  /** Solo en lo que se movió entre lo propio, si se sabe de dónde a dónde fue. */
+  ruta: Ruta | null;
   entidad: Entidad | 'efectivo';
   /** 'efectivo' es un gasto que la persona anotó a mano. */
   tipo: Tipo | 'efectivo';

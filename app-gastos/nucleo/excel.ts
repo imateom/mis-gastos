@@ -15,11 +15,11 @@ function hojaMovimientos(l: Vista[]): HojaExcel {
   const filas: Celda[][] = [cabecera('Fecha', 'Nombre', 'Monto', 'Suma como gasto', 'Cuenta como', 'Cuenta o tarjeta', 'Detalle', 'Costo', 'Hora')];
   for (const m of [...l].reverse()) filas.push([
     { v: m.fecha, t: 'fecha' }, texto(m.titulo), dinero(m.centavos), dinero(m.gastoCentavos), texto(CUENTA_COMO[m.flujo]),
-    texto(m.medio), texto(m.detalle), dinero(m.costoCentavos), texto(m.hora?.slice(0, 5) ?? null),
+    texto(m.ruta ? `${m.ruta.de} → ${m.ruta.a}` : m.medio), texto(m.detalle), dinero(m.costoCentavos), texto(m.hora?.slice(0, 5) ?? null),
   ]);
   // SUBTOTAL suma solo lo visible: si en Excel se filtra por comercio, el total se ajusta.
   if (l.length) filas.push([{ v: 'Total', fuerte: true }, texto(null), texto(null), { ...dinero(l.reduce((s, m) => s + m.gastoCentavos, 0), true), formula: `SUBTOTAL(109,D2:D${l.length + 1})` }]);
-  return { nombre: 'Movimientos', anchos: [14, 23, 12, 17, 18, 22, 26, 10, 8], filas, cabecera: 1 };
+  return { nombre: 'Movimientos', anchos: [14, 23, 12, 17, 18, 32, 26, 10, 8], filas, cabecera: 1 };
 }
 
 export function libroDeReporte(p: Periodo, t: Tramo, r: Reporte, l: Vista[]): Libro {
