@@ -1,0 +1,37 @@
+name: Prueba en Android simulado
+on: { push: { branches: [prueba-android] } }
+permissions: { contents: write }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Compilar con una firma de prueba
+        run: |
+          set -e
+          keytool -genkeypair -keystore /tmp/p.p12 -storetype PKCS12 -storepass prueba1 -alias p -keyalg RSA -validity 30 -dname CN=prueba
+          printf 'archivo=p.p12\ncontrasena=prueba1\nalias=p\n' > /tmp/firma.properties
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0" "build-tools;37.0.0" > /dev/null || true
+          cd app-gastos && npm ci --no-audit --no-fund && FIRMA_ANDROID=/tmp/firma.properties npm run apk 2>&1 | tail -40
+      - name: Android simulado
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          I="system-images;android-34;google_apis;x86_64"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager emulator platform-tools "$I" > /dev/null
+          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n t -k "$I" -d pixel_6
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/emu.log 2>&1 &
+          $ANDROID_HOME/platform-tools/adb wait-for-device
+          for i in $(seq 90); do [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
+          PATH=$PATH:$ANDROID_HOME/platform-tools timeout 900 python3 prueba/probar.py
+      - name: Guardar el resultado
+        if: always()
+        run: |
+          mkdir -p /tmp/r; tail -30 /tmp/emu.log > /tmp/r/emu.log || true
+          git config user.name Claude; git config user.email noreply@anthropic.com
+          git checkout --orphan resultado-android; git rm -rfq --cached .; cp -r /tmp/r r; git add -f r; git commit -qm resultado; git push -f origin resultado-android
