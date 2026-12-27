@@ -62,6 +62,7 @@ test('del aviso del banco al reporte', async () => {
   assert.equal(m.reporte('trimestre', TRIMESTRE, HOY).gasto, 1234);
   await m.corregir(id, null);
   assert.equal(m.reporte('trimestre', TRIMESTRE, HOY).gasto, 124684);
+  assert.equal((guardado as Datos | null)?.desde, '2026-01-01', 'recuerda desde cuándo se pidió');
   await m.desconectar();
   assert.equal(m.yo().gmail.conectado, false);
   assert.equal(m.movimientos(TRIMESTRE).length, 5);
@@ -94,6 +95,8 @@ test('un lector mejorado corrige lo guardado una sola vez y conserva las correcc
   viejo.movimientos[jep].comercio = 'NOMBRE Y TODO LO DEMAS DEL CORREO';
   delete viejo.movimientos[sinLeer];
   viejo.sinLeer[sinLeer] = { de: 'x', asunto: 'x', recibido: '2026-12-01' };
+  viejo.sinLeer.publicidad = { de: 'x', asunto: 'antes no se sabía que era publicidad', recibido: '2026-12-01' };
+  delete viejo.desde;
 
   let falla = true;
   const g = gmail(buzon, () => { if (falla) { falla = false; throw new Error('sin internet'); } });

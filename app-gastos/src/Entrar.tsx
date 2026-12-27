@@ -30,7 +30,7 @@ export function Entrar({ onEntrar }: { onEntrar: () => void }) {
   return (
     <Pantalla cabecera={<View style={{ paddingTop: 48, paddingBottom: 16, gap: 8 }}>
       <Texto talla="cifra" fuerte color={c.sobreCampo}>Mis gastos</Texto>
-      <Texto color={c.sobreCampo2}>Tus bancos y tarjetas en un solo lugar, sin anotar nada.</Texto>
+      <Texto color={c.sobreCampo2}>Tus bancos, tarjetas y efectivo en un solo lugar.</Texto>
     </View>}>
       {modo === 'instalar' ? <View style={{ gap: 14 }}>
         <Texto talla="sub" fuerte>Instálala en tu iPhone</Texto>

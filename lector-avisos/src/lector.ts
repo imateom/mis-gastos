@@ -1,7 +1,7 @@
 import { centavos, fechaHora, normalizar } from './texto.ts';
 
 /** Súbela cuando un cambio altere lo que se saca de un aviso: la app vuelve a leer los que ya guardó. */
-export const VERSION_LECTOR = 2;
+export const VERSION_LECTOR = 3;
 
 export type Entidad = 'jep' | 'pichincha' | 'diners' | 'titanium' | 'jardin_azuayo';
 export type Tipo =
@@ -55,10 +55,20 @@ export const REMITENTES: Record<string, Entidad> = {
 const NUM = String.raw`(?:USD\s*)?\$?\s*(\d[\d.,]*)`;
 const FH = String.raw`(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})((?:\s+\d{2}:\d{2}(?::\d{2})?)?)`;
 
-const SECRETO_ASUNTO = /c[oó]digo de (seguridad|confirmaci[oó]n|verificaci[oó]n)|clave temporal|\bOTP\b/i;
+const SECRETO_ASUNTO = /c[oó]digo de (seguridad|confirmaci[oó]n|verificaci[oó]n)|clave temporal|olvido de contraseña|\bOTP\b/i;
 const SECRETO_TEXTO = /(c[oó]digo|clave|contraseña|\bOTP\b|\bPIN\b)[^.]{0,120}?\bes\s*:?\s*(?=[A-Z]*\d)[A-Z0-9]{4,10}\b/i;
 const IGNORABLE =
   /\b(ingreso|inicio de sesi[oó]n|acceso|cambio de clave|nuevo beneficiario|creaci[oó]n de contacto|visualizado los datos|bloqueo|desbloqueo)\b/i;
+
+/** Avisos sin movimiento que se reconocen por el asunto. */
+const ASUNTO_INFORMATIVO =
+  /ya puedes usar apple pay|vinculaci[oó]n|cambio de generador|reseteo de preguntas|olvido de usuario|confirmaci[oó]n de contrataci[oó]n|reactivaci[oó]n|^primer cr[eé]dito con/i;
+/**
+ * Hablan de dinero, pero el movimiento llega en otro aviso: contarlos lo duplicaría.
+ * JEP anuncia la renovación de la tarjeta días antes de cobrarla, y confirma después que un envío a otro banco se procesó.
+ */
+const SIN_MOVIMIENTO_PROPIO =
+  /se procederá a debitar|TRANSFERENCIA INTERBANCARIA ACREDITADA .*Institución Beneficiaria:.*ha sido procesada correctamente|se activó el canal de origen/i;
 
 function busca(t: string, re: string): RegExpMatchArray | null {
   return t.match(new RegExp(re, 'i'));
@@ -236,6 +246,16 @@ function jardinAzuayo(asunto: string, t: string): Lectura | null {
     });
   }
 
+  if (/Su pago de servicios se realizó con éxito/i.test(t)) {
+    return arma('jardin_azuayo', 'ja-servicio', 'pago_servicio', {
+      monto: busca(t, `Total pagado:\\s*${NUM}`)?.[1],
+      cuando: busca(t, `Fecha y hora de pago:\\s*(${FH})`)?.[1],
+      comercio: limpia(busca(t, String.raw`Institución:\s*(.*?)\s*(?:-{5,}|Cuenta origen:)`)?.[1]),
+      cuenta: busca(t, String.raw`Cuenta origen:\s*(\S+)`)?.[1] ?? null,
+      referencia: busca(t, String.raw`Número de comprobante:\s*(\d+)`)?.[1] ?? null,
+    });
+  }
+
   if (/transferencia/i.test(asunto)) {
     const parte = (cuenta: string, dueno: string, fin: string): Parte => ({
       cuenta: busca(t, String.raw`Cuenta (?:de )?${cuenta}:\s*(\S+)`)?.[1] ?? null,
@@ -280,7 +300,7 @@ export function leer(a: Aviso): Lectura {
     : entidad === 'jardin_azuayo' ? jardinAzuayo(a.asunto, t)
     : diners(entidad, t);
   if (r) return r;
-  return IGNORABLE.test(a.asunto) || IGNORABLE.test(t.slice(0, 400))
+  return ASUNTO_INFORMATIVO.test(a.asunto) || SIN_MOVIMIENTO_PROPIO.test(t) || IGNORABLE.test(a.asunto) || IGNORABLE.test(t.slice(0, 400))
     ? { clase: 'ignorado', entidad }
     : { clase: 'desconocido', entidad };
 }

@@ -21,6 +21,8 @@ export interface Datos {
   sinLeer: Record<string, { de: string; asunto: string; recibido: string }>;
   /** Con qué versión del lector se leyeron los avisos. Falta en los datos anteriores a la 2. */
   lector?: number;
+  /** Desde qué día pidió la persona sus avisos. Falta en los datos anteriores a la 0.3. */
+  desde?: string | null;
   /** Gastos en efectivo que la persona anotó. Falta en los datos anteriores a la 0.2. */
   manuales?: Record<string, Manual>;
   /** Cuándo se hizo la última copia de seguridad. */
@@ -165,33 +167,35 @@ export class Motor {
 
   /** Dos pedidos a la vez comparten la misma revisión. */
   revisar(): Promise<void> {
-    const { fuente, cursor, lector, movimientos } = this.datos;
+    const { fuente, cursor, lector, movimientos, desde: elegido } = this.datos;
     if (!fuente) return Promise.resolve();
-    // Si el lector mejoró, se lee todo otra vez desde el movimiento más antiguo. Las correcciones van aparte y se conservan.
+    // Si el lector mejoró, se lee todo otra vez desde el día elegido o, si no se sabe, desde el movimiento más antiguo. Las correcciones van aparte y se conservan.
     const releer = lector !== VERSION_LECTOR;
-    const desde = releer ? Object.values(movimientos).reduce<string | null>((a, m) => (!a || m.fecha < a ? m.fecha : a), null) : null;
+    const desde = releer ? elegido ?? Object.values(movimientos).reduce<string | null>((a, m) => (!a || m.fecha < a ? m.fecha : a), null) : null;
     return (this.enMarcha ??= this.ir(fuente, releer ? null : cursor, PAGINAS, desde).finally(() => { this.enMarcha = null; }));
   }
 
   private async ir(fuente: Fuente, cursor: string | null, paginas = PAGINAS, desde: string | null = null) {
     const turno = this.turno;
-    let leidos = 0;
+    // Al empezar de cero, los correos sin leer se vuelven a mirar: los que siguen sin entenderse regresan solos a la lista.
+    let leidos = 0, deCero = cursor === null;
     try {
       for (let i = 0; i < paginas; i++) {
         const nuevos: Record<string, Movimiento> = {}, sin: Datos['sinLeer'] = {}, ahora = new Date().toISOString();
         let hayNuevos = false;
         const r = await this.recoger(fuente, cursor, desde, {
           guardarMovimiento: async (_p, h, m) => { leidos++; const nuevo = !this.datos.movimientos[h] && !nuevos[h]; hayNuevos ||= nuevo; nuevos[h] = m; return nuevo; },
-          guardarPorRevisar: async (_p, h, a) => { if (!this.datos.sinLeer[h]) sin[h] = { ...a, recibido: ahora }; },
+          guardarPorRevisar: async (_p, h, a) => { if (deCero || !this.datos.sinLeer[h]) sin[h] = { ...a, recibido: this.datos.sinLeer[h]?.recibido ?? ahora }; },
         });
         if (turno !== this.turno) return;
         // Movimientos y cursor se guardan juntos: si algo falla, la página entera se repite.
         cursor = r.cursor;
-        const siguiente = r.cursor;
+        const siguiente = r.cursor, inicio = deCero;
+        deCero = false;
         this.leidos = r.faltan ? leidos : null;
         await this.cambiar((d) => ({
-          fuente, cursor: siguiente, revisado: ahora, lector: VERSION_LECTOR, ultimoAviso: hayNuevos ? ahora : d.ultimoAviso,
-          movimientos: { ...d.movimientos, ...nuevos }, sinLeer: Object.fromEntries(Object.entries({ ...d.sinLeer, ...sin }).filter(([h]) => !nuevos[h])),
+          fuente, cursor: siguiente, ...(inicio && desde ? { desde } : {}), revisado: ahora, lector: VERSION_LECTOR, ultimoAviso: hayNuevos ? ahora : d.ultimoAviso,
+          movimientos: { ...d.movimientos, ...nuevos }, sinLeer: Object.fromEntries(Object.entries({ ...(inicio ? {} : d.sinLeer), ...sin }).filter(([h]) => !nuevos[h])),
         }));
         if (!r.faltan) return;
       }
