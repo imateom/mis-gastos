@@ -20,6 +20,9 @@ def toca(rx, seg=25, baja=False, clase=None):
     f = time.time() + seg
     while time.time() < f:
         a = busca(rx, clase)
+        if a and baja:
+            y1, y2 = [int(v) for v in re.findall(r'\d+', a['bounds'])[1::2]]
+            if y2 - y1 < 90 or y2 > 2150: a = None
         if a:
             x, y = centro(a); sh(f'input tap {x} {y}'); time.sleep(1.2); return True
         if baja: sh('input swipe 540 1700 540 900 300')
@@ -64,7 +67,9 @@ try:
     sh('am force-stop io.github.imateom.misgastos'); sh('am start -n io.github.imateom.misgastos/.MainActivity'); di('ofrece huella:', ve('^Entrar con huella', 40)); foto('entrar')
     toca('^Entrar con huella'); time.sleep(2); dedo(9); time.sleep(1); di('dedo ajeno no entra:', not busca('Anotar gasto')); dedo(1); di('entra con huella:', ve('Anotar gasto', 20)); foto('dentro')
     di('datos siguen:', ve('1,50', 5))
-    toca('Mi cuenta'); toca('Guardar una copia', 40, baja=True); time.sleep(4); foto('compartir'); di('compartir:', bool(busca('mis-gastos-2|Share|Sharing|Nearby|Quick')))
+    toca('Mi cuenta'); toca('Guardar una copia', 40, baja=True); time.sleep(5); foto('compartir-copia'); di('compartir copia:', 'ChooserActivity' in sh('dumpsys activity activities | grep -i -m3 resumed') or bool(busca('Share|Sharing|Quick')))
+    sh('input keyevent 4'); time.sleep(2); toca('Reportes'); toca('Pasar este reporte', 40, baja=True); time.sleep(2); foto('vista-previa'); toca('Compartir Excel'); time.sleep(5); foto('compartir-excel')
+    di('compartir excel:', sh('dumpsys activity activities | grep -i -m3 resumed').strip()[:200], [a['text'] for a in nodos() if a['text']][:12])
     di('FIN')
 except SystemExit: pass
 except Exception as e: di('ERROR', repr(e)); foto('error')
