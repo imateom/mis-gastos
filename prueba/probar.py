@@ -32,7 +32,12 @@ def ve(rx, seg=25):
         time.sleep(0.7)
     foto('no-veo'); di('NO VEO', rx, [a['text'] or a['content-desc'] for a in nodos() if a['text'] or a['content-desc']][:40]); return False
 def escribe(i, t):
-    e = [a for a in nodos() if 'EditText' in a['class']][i]; x, y = centro(e); sh(f'input tap {x} {y}'); time.sleep(0.8); sh('input text ' + t); time.sleep(0.5); sh('input keyevent 111'); time.sleep(0.6)
+    for k in range(3):
+        e = [a for a in nodos() if 'EditText' in a['class']][i]; x, y = centro(e); sh(f'input tap {x} {y}'); time.sleep(2.5); sh('input text ' + t); time.sleep(1)
+        v = [a for a in nodos() if 'EditText' in a['class']]; di('campo', i, 'intento', k, [(a['text'], a['focused'], a['bounds']) for a in v])
+        if k or i == 0: foto(f'campo{i}')
+        if 'mInputShown=true' in sh('dumpsys input_method | grep mInputShown'): sh('input keyevent 4'); time.sleep(1)
+        if i < len(v) and v[i]['text'] and v[i]['text'] not in ('1,50', 'Pan') or t in ('1,50', 'pan'): return
 def dedo(k=1): adb('emu', 'finger', 'touch', str(k)); time.sleep(0.6); adb('emu', 'finger', 'remove'); time.sleep(1)
 try:
     for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {s} 0')
