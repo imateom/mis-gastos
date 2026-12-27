@@ -1,0 +1,146 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as x from './ejemplos.ts';
+import { leer, type Movimiento } from '../src/lector.ts';
+import { centavos, fechaHora, htmlATexto } from '../src/texto.ts';
+import { conciliar, mismaCuenta } from '../src/conciliar.ts';
+
+const mov = (a: { de: string; asunto: string; texto: string }): Movimiento => {
+  const r = leer(a);
+  assert.equal(r.clase, 'movimiento', `${a.asunto}: ${r.clase}`);
+  return (r as { movimiento: Movimiento }).movimiento;
+};
+const ana = { nombres: ['Ana María Pérez López'] };
+const igual = (m: Movimiento, e: Partial<Movimiento>) => assert.partialDeepStrictEqual(m, e);
+
+test('montos y fechas', () => {
+  for (const [s, v] of [['34,50', 3450], ['1.234,56', 123456], ['1,234.56', 123456], ['$10', 1000], ['2.5', 250], ['1,234', 123400], ['0.01', 1], ['12.34,', 1234]] as const)
+    assert.equal(centavos(s), v, s);
+  assert.equal(centavos('abc'), null);
+  assert.equal(fechaHora('31/02/2026'), null);
+  assert.deepEqual(fechaHora('01/12/2026 17:35'), { fecha: '2026-12-01', hora: '17:35:00' });
+});
+
+test('JEP', () => {
+  igual(mov({ de: 'TarjetasJEP <tarjetasjep@coopjep.fin.ec>', asunto: 'LA COOPERATIVA JEP LE INFORMA', texto: htmlATexto(x.jepCompraHtml) }),
+    { tipo: 'compra', centavos: 1234, fecha: '2026-12-11', hora: '15:48:00', comercio: 'TIENDA DE PRUEBA' });
+  igual(mov(x.jepRetiro), { tipo: 'retiro', centavos: 2000 });
+  igual(mov(x.jepExterior), { tipo: 'cargo', centavos: 217, cuenta: '406XXXXXX111' });
+  igual(mov(x.jepTransferencia(x.YO, 'RUIZ SOTO LUIS')), {
+    centavos: 4500, referencia: 'JM2026DIC00000000001', concepto: 'PAGO TALLER', hora: '17:52:25',
+    origen: { nombre: x.YO, cuenta: '4060XXXX1111', entidad: null },
+    destino: { nombre: 'RUIZ SOTO LUIS', cuenta: '4061XXXX2222', entidad: 'CAC JEP LTDA' } });
+  igual(mov(x.jepFaster), { plantilla: 'jep-faster', centavos: 1400, referencia: 'CH2026DIC00000000002' });
+  const f = mov(x.jepFast);
+  igual(f, { centavos: 625, fecha: '2026-06-09', concepto: 'Almuerzo' });
+  assert.equal(f.origen?.nombre, x.YO);
+  assert.equal(f.destino?.nombre, 'RUIZ SOTO LUIS');
+  igual(mov(x.jepServicio), { tipo: 'pago_servicio', centavos: 45, comercio: 'TRANSPORTE-PRUEBA', cuenta: '4060XXXX1111' });
+  igual(mov(x.jepCobro), { tipo: 'cobro', centavos: 4000, costoCentavos: 25, comercio: 'EMPRESA UNO', referencia: '2000001' });
+});
+
+test('Pichincha', () => {
+  const t3 = mov(x.picT3);
+  igual(t3, { centavos: 2200, fecha: '2026-12-10', hora: null, referencia: '60000001', concepto: null });
+  assert.ok(t3.origen?.cuenta?.endsWith('4444') && t3.destino?.cuenta?.endsWith('5555'));
+  const t2 = mov(x.picT2);
+  igual(t2, { centavos: 16000, fecha: '2026-12-03', referencia: '180000001' });
+  assert.equal(t2.destino?.nombre, 'RUIZ SOTO LUIS');
+  igual(mov(x.picT1), { centavos: 350, referencia: '900000001', concepto: 'Ahorro' });
+  assert.equal(mov(x.picT1).destino?.entidad, 'COOP. JARDIN AZUAYO');
+  igual(mov(x.picTarjeta), { tipo: 'pago_tarjeta', centavos: 28765, fecha: '2026-10-29' });
+  igual(mov(x.picDebito), { tipo: 'compra', centavos: 100, hora: '20:36:00', comercio: 'TIENDA WEB' });
+});
+
+test('Diners y Titanium', () => {
+  igual(mov(x.dinersCompra), { entidad: 'diners', centavos: 123450, comercio: 'CENTRO COMERCIAL', cuenta: '777' });
+  igual(mov(x.titAnula), { tipo: 'compra_anulada', centavos: 100, comercio: 'TELEFONIA UNO', cuenta: '888' });
+  igual(mov(x.titPago), { tipo: 'pago_tarjeta_recibido', centavos: 28765, fecha: '2026-11-01' });
+});
+
+test('Jardín Azuayo', () => {
+  igual(mov(x.jaMovil), { centavos: 2200, costoCentavos: 36, referencia: '510000001', concepto: 'Ahorro',
+    origen: { nombre: 'ANA MARIA PEREZ LOPEZ', cuenta: '33XXX03', entidad: null } });
+  igual(mov(x.jaRecibida), { plantilla: 'ja-transferencia-recibida', centavos: 2200,
+    destino: { nombre: 'ANA MARIA PEREZ LOPEZ', cuenta: '55XXXXXX55', entidad: null } });
+  igual(mov(x.jaPagos), { plantilla: 'ja-pagos', centavos: 1400, hora: '15:47:41', concepto: 'Transferencia RED CHAS' });
+  igual(mov(x.jaRetiro), { tipo: 'retiro', centavos: 2055, comercio: 'AGENCIA UNO EC' });
+  igual(mov(x.jaFallido), { tipo: 'retiro_fallido', centavos: 2055 });
+  igual(mov(x.jaCorresponsal('recibió')), { tipo: 'corresponsal_recibido', centavos: 10, referencia: '490000001' });
+});
+
+test('códigos, avisos sin movimiento y remitentes ajenos', () => {
+  assert.deepEqual(leer(x.picCodigo), { clase: 'secreto' });
+  assert.deepEqual(leer(x.jaCodigo), { clase: 'secreto' });
+  assert.equal(leer({ ...x.picCodigo, asunto: 'NOTIFICACION BANCO PICHINCHA' }).clase, 'secreto');
+  assert.equal(leer(x.picContacto).clase, 'ignorado');
+  assert.equal(leer({ ...x.picT3, texto: 'Una plantilla nueva' }).clase, 'desconocido');
+  assert.equal(leer({ ...x.picT3, de: 'banco@pichincha.com.falso.ec' }).clase, 'ajeno');
+  assert.equal(leer({ ...x.picT3, de: '"banco@pichincha.com" <otro@falso.ec>' }).clase, 'ajeno');
+});
+
+test('dos avisos de la misma transferencia propia cuentan una vez y no son gasto', () => {
+  const r = conciliar([mov(x.jepFaster), mov(x.jaPagos)], ana);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].flujo, 'interno');
+  assert.equal(r[0].gastoCentavos, 0);
+  const s = conciliar([mov(x.jaMovil), mov(x.jaRecibida)], ana);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].gastoCentavos, 36, 'el costo sí es gasto');
+});
+
+test('dos transferencias iguales con distinto comprobante no se juntan', () => {
+  const a = mov(x.jaPagos);
+  assert.equal(conciliar([a, { ...a, referencia: '510000009' }], ana).length, 2);
+  assert.equal(conciliar([a, { ...a }], ana).length, 1, 'mismo comprobante');
+  // Un solo aviso de JEP no puede absorber dos transferencias de Jardín Azuayo.
+  assert.equal(conciliar([mov(x.jepFaster), a, { ...a, referencia: '510000009', hora: '15:48:20' }], ana).length, 2);
+});
+
+test('salida, entrada y transferencia ajena', () => {
+  const flujo = (o: string, d: string) => conciliar([mov(x.jepTransferencia(o, d))], ana)[0].flujo;
+  assert.equal(flujo(x.YO, 'RUIZ SOTO LUIS'), 'salida');
+  assert.equal(flujo('RUIZ SOTO LUIS', x.YO), 'entrada');
+  assert.equal(flujo('RUIZ SOTO LUIS', 'VERA PAZ INES'), 'revisar');
+  assert.equal(conciliar([mov(x.picT2)], ana)[0].flujo, 'salida');
+  assert.equal(conciliar([mov(x.picT3)], ana)[0].flujo, 'interno');
+});
+
+test('pagar la tarjeta no es un gasto nuevo', () => {
+  const r = conciliar([mov(x.picTarjeta), mov(x.titPago)], ana);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].gastoCentavos, 0);
+  assert.equal(conciliar([mov(x.picTarjeta)], ana)[0].flujo, 'interno');
+  assert.equal(conciliar([mov(x.picTarjeta)], { nombres: ['LUIS RUIZ SOTO'] })[0].flujo, 'salida');
+});
+
+test('anulaciones y retiros fallidos, lleguen en el orden que lleguen', () => {
+  for (const par of [[x.titCompra, x.titAnula], [x.titAnula, x.titCompra], [x.jaRetiro, x.jaFallido], [x.jaFallido, x.jaRetiro]]) {
+    const r = conciliar(par.map(mov), ana);
+    assert.equal(r.length, 1);
+    assert.equal(r[0].flujo, 'anulado');
+    assert.equal(r[0].gastoCentavos, 0);
+  }
+  // Una anulación solo cancela una compra.
+  assert.deepEqual(conciliar([mov(x.titCompra), mov(x.titCompra), mov(x.titAnula)], ana).map((g) => g.flujo).sort(), ['anulado', 'salida']);
+});
+
+test('cuentas tapadas', () => {
+  assert.ok(mismaCuenta('33XXX03', 'XXX3303'));
+  assert.ok(!mismaCuenta('4060XXXX1111', '4060XXXX2222'));
+  assert.ok(!mismaCuenta(null, null));
+});
+
+test('reverso de JEP: anula la compra anterior más cercana con el mismo monto', () => {
+  igual(mov(x.jepReverso), { tipo: 'compra_anulada', centavos: 428, hora: '19:27:00', comercio: 'DLC VIAJES' });
+  const r = conciliar([x.jepReverso, ...x.jepViajes].map(mov), ana);
+  assert.deepEqual(r.map((g) => [g.principal.hora, g.flujo, g.gastoCentavos]),
+    [['17:17:00', 'salida', 428], ['18:51:00', 'anulado', 0], ['19:26:00', 'salida', 461]]);
+});
+
+test('renovación de tarjeta JEP y transferencia recibida sin "Fecha y hora"', () => {
+  igual(mov(x.jepRenovacion), { tipo: 'cargo', centavos: 209, fecha: '2026-11-25', cuenta: '406XXXXXX111' });
+  const m = mov(x.jaPagosRecibida);
+  igual(m, { tipo: 'transferencia', centavos: 100, fecha: '2026-12-05', hora: '09:53:17', destino: { nombre: 'ANA MARIA PEREZ LOPEZ', cuenta: '33XXX03', entidad: null } });
+  assert.equal(conciliar([m], ana)[0].flujo, 'entrada');
+});

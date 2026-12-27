@@ -1,0 +1,22 @@
+{
+ "name": "Mis gastos",
+ "short_name": "Mis gastos",
+ "lang": "es",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#7a1f4b",
+ "theme_color": "#7a1f4b",
+ "icons": [
+  {
+   "src": "icono-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icono-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ],
+ "scope": "./"
+}

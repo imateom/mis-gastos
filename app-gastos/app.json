@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Mis gastos",
+    "slug": "app-gastos",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#ffffff",
+    "ios": {
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#7a1f4b",
+        "foregroundImage": "./assets/adaptive.png"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Mis gastos",
+      "shortName": "Mis gastos",
+      "lang": "es",
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

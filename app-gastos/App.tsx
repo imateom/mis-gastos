@@ -1,0 +1,83 @@
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Entrar } from './src/Entrar';
+import { MiCuenta } from './src/MiCuenta';
+import { Inicio, Movimientos, Reportes, type Filtro } from './src/Pantallas';
+import { Icono, Texto, s } from './src/piezas';
+import { DEMO, entrada, motor } from './src/telefono';
+import { useTema } from './src/tema';
+
+const PARTES = [['inicio', 'Inicio', 'inicio'], ['movimientos', 'Movimientos', 'lista'], ['reportes', 'Reportes', 'barras'], ['cuenta', 'Mi cuenta', 'persona']] as const;
+type Parte = (typeof PARTES)[number][0];
+
+const CADA = 5 * 60000, BLOQUEO = 10 * 60000;
+
+function Contenido() {
+  const c = useTema(), m = useSafeAreaInsets();
+  const [dentro, ponDentro] = useState(false), [parte, ponParte] = useState<Parte>('inicio'), [filtro, filtrar] = useState<Filtro>('todo');
+  // El botón Atrás de Android vuelve a Inicio antes de salir de la app.
+  const ir = (x: Parte, f: Filtro = 'todo') => {
+    if (!DEMO && parte === 'inicio' && x !== 'inicio') history.pushState(null, '');
+    if (!DEMO && parte !== 'inicio' && x === 'inicio') history.back();
+    filtrar(f);
+    ponParte(x);
+  };
+  useEffect(() => {
+    if (DEMO) return;
+    const atras = () => ponParte('inicio');
+    addEventListener('popstate', atras);
+    return () => removeEventListener('popstate', atras);
+  }, []);
+  const [, refrescar] = useState(0), [falla, ponFalla] = useState<string | null>(null), ultima = useRef(0);
+
+  const revisar = useCallback(async () => {
+    ultima.current = Date.now();
+    const m = motor();
+    try { await m.revisar(); ultima.current = Date.now(); ponFalla(null); } catch (e) { ultima.current = 0; ponFalla((e as Error).message); }
+  }, []);
+  const salir = () => { ponDentro(false); ponParte('inicio'); ponFalla(null); };
+
+  useEffect(() => {
+    if (!dentro) return;
+    const dejar = motor().escuchar(() => refrescar((n) => n + 1));
+    void revisar();
+    let oculta = 0;
+    const cambia = () => {
+      if (document.hidden) { oculta = Date.now(); return; }
+      // Tras un rato sin usarla se vuelve a pedir la contraseña; si fue poco, solo se buscan avisos nuevos.
+      if (!DEMO && oculta && Date.now() - oculta > BLOQUEO) { entrada.salir(); salir(); return; }
+      if (Date.now() - ultima.current > CADA) void revisar();
+      refrescar((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', cambia);
+    return () => { dejar(); document.removeEventListener('visibilitychange', cambia); };
+  }, [dentro, revisar]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.fondo }}>
+      <StatusBar style="light" />
+      {!dentro ? <Entrar onEntrar={() => ponDentro(true)} /> : <>
+        {parte === 'inicio' ? <Inicio ir={ir} conectado={motor().yo().gmail.conectado} falla={falla} /> : parte === 'movimientos' ? <Movimientos filtroInicial={filtro} /> : parte === 'reportes' ? <Reportes /> : <MiCuenta onSalir={salir} revisar={revisar} falla={falla} />}
+        <View style={{ borderTopWidth: 1, borderColor: c.linea, backgroundColor: c.fondo, paddingBottom: m.bottom }}>
+          <View accessibilityRole="tablist" style={[s.columna, { flexDirection: 'row', paddingHorizontal: 4 }]}>
+            {PARTES.map(([id, nombre, icono]) => {
+              const viva = id === parte, color = viva ? c.marca : c.tinta2;
+              return (
+                <Pressable key={id} accessibilityRole="tab" accessibilityLabel={nombre} accessibilityState={{ selected: viva }} onPress={() => ir(id)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
+                  <Icono n={icono} color={color} /><Texto fuerte={viva} color={color} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13, lineHeight: 18 }}>{nombre}</Texto>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </>}
+      {DEMO ? <View style={{ backgroundColor: c.aviso, paddingVertical: 6, paddingHorizontal: 12 }}><Texto talla="nota" color={c.sobreAviso} style={{ textAlign: 'center' }}>Demostración con datos inventados</Texto></View> : null}
+    </View>
+  );
+}
+
+export default function App() {
+  return <SafeAreaProvider><Contenido /></SafeAreaProvider>;
+}

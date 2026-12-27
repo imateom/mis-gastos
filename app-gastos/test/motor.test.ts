@@ -1,0 +1,147 @@
+import 'fake-indexeddb/auto';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as ej from '../../lector-avisos/test/ejemplos.ts';
+import { procesarAviso, type AvisoGmail } from '../../lector-avisos/src/aviso.ts';
+import { Cajon, ClaveIncorrecta, abrir, crearLlave, leerCopia, sellar } from '../nucleo/boveda.ts';
+import { datosDeEjemplo } from '../nucleo/ejemplo.ts';
+import { tramo } from '../nucleo/fechas.ts';
+import { Motor, PERSONA, datosNuevos, type Datos, type Recoger } from '../nucleo/motor.ts';
+
+const HOY = '2026-12-27', TRIMESTRE = tramo('trimestre', HOY);
+const FUENTE = { direccion: 'https://script.google.com/macros/s/a/exec', clave: 'clave' };
+let serie = 0;
+const aviso = (a: { de: string; asunto: string; texto: string }, dmarc = 'pass'): AvisoGmail =>
+  ({ id: `m${++serie}`, de: a.de, asunto: a.asunto, ...(a.texto.startsWith('<') ? { html: a.texto, texto: '' } : { html: '', texto: a.texto }), autenticacion: `mx.google.com; dmarc=${dmarc}` });
+const compra = { de: 'tarjetasjep@coopjep.fin.ec', asunto: 'LA COOPERATIVA JEP LE INFORMA', texto: ej.jepCompraHtml };
+
+/** Un Gmail simulado que entrega de tres en tres. */
+function gmail(buzon: AvisoGmail[], antes: (i: number) => Promise<void> | void = () => {}) {
+  const pedidos: (string | null)[] = [], desdes: (string | null)[] = [];
+  const recoger: Recoger = async (_f, cursor, desde, almacen) => {
+    pedidos.push(cursor); desdes.push(desde);
+    const i = Number(cursor ?? 0);
+    await antes(i);
+    for (const a of buzon.slice(i, i + 3)) await procesarAviso(a, PERSONA, almacen);
+    return { cursor: String(Math.min(i + 3, buzon.length)), faltan: i + 3 < buzon.length };
+  };
+  return { recoger, pedidos, desdes };
+}
+const nada: Recoger = async (_f, c) => ({ cursor: c ?? '', faltan: false });
+
+test('del aviso del banco al reporte', async () => {
+  const buzon = [aviso(compra), aviso(ej.dinersCompra), aviso(ej.jaPagos), aviso(ej.jepFaster), aviso(ej.picTarjeta), aviso(ej.titPago), aviso(ej.titCompra), aviso(ej.titAnula),
+    aviso(ej.picCodigo), aviso(ej.dinersCompra, 'fail'), aviso({ de: ej.picT1.de, asunto: 'Algo nuevo', texto: 'Plantilla que no existe' })];
+  let falla = true, guardado: Datos | null = null;
+  const g = gmail(buzon, (i) => { if (i === 3 && falla) { falla = false; throw new Error('sin internet'); } });
+  const m = new Motor(datosNuevos(ej.YO), async (d) => { guardado = structuredClone(d); }, g.recoger);
+  await m.conectar(FUENTE, '2026-01-01');
+  await assert.rejects(m.revisar(), /sin internet/);
+  assert.equal(m.yo().gmail.conectado, true, 'la primera página ya quedó guardada');
+  await Promise.all([m.revisar(), m.revisar()]);
+  assert.deepEqual(g.pedidos, [null, '3', '3', '6', '9'], 'sigue donde quedó y no revisa dos veces a la vez');
+  assert.equal(g.desdes[0], '2026-01-01');
+
+  const r = m.reporte('trimestre', TRIMESTRE, HOY);
+  // JEP 12,34 y Diners 1234,50. La anulada, la transferencia propia y el pago de tarjeta no suman.
+  assert.equal(r.gasto, 124684);
+  assert.equal(r.tarjetas, 124684);
+  assert.equal(r.entreCuentas, 1400, 'dos avisos, una sola transferencia');
+  assert.equal(r.pagosTarjeta, 28765, 'aviso del banco y de la tarjeta, un solo pago');
+  assert.equal(r.gastoAnterior, null);
+  assert.deepEqual(r.barras.map((b) => b.centavos), [0, 0, 124684]);
+  assert.deepEqual(m.yo().sinLeer.map((x) => x.asunto), ['Algo nuevo']);
+  assert.ok(!JSON.stringify(guardado).includes('123456'), 'un código de seguridad no deja rastro');
+
+  // Volver a conectar lee todo otra vez sin duplicar ni perder correcciones.
+  const id = m.movimientos(TRIMESTRE).find((x) => x.entidad === 'diners')!.id;
+  await m.corregir(id, 'interno');
+  await m.conectar(FUENTE);
+  await m.revisar();
+  assert.equal(m.movimientos(TRIMESTRE).length, 5);
+  assert.equal(m.reporte('trimestre', TRIMESTRE, HOY).gasto, 1234);
+  await m.corregir(id, null);
+  assert.equal(m.reporte('trimestre', TRIMESTRE, HOY).gasto, 124684);
+  await m.desconectar();
+  assert.equal(m.yo().gmail.conectado, false);
+  assert.equal(m.movimientos(TRIMESTRE).length, 5);
+});
+
+test('una corrección hecha mientras llegan avisos no se pierde', async () => {
+  let m: Motor, corregida: Promise<void> | null = null;
+  const g = gmail([compra, ej.dinersCompra, ej.titCompra, ej.jaPagos].map((x) => aviso(x)), (i) => { if (i === 3) corregida = m.corregir(m.movimientos(TRIMESTRE)[0].id, 'interno'); });
+  m = new Motor(datosNuevos(ej.YO), () => new Promise((si) => setTimeout(si, 5)), g.recoger);
+  await m.conectar(FUENTE);
+  await m.revisar();
+  await corregida;
+  const l = m.movimientos(TRIMESTRE);
+  assert.equal(l.filter((x) => x.corregido).length, 1);
+  assert.equal(l.length, 4);
+});
+
+test('si no se puede guardar, no se muestra como hecho', async () => {
+  const m = new Motor(datosNuevos('Ana Perez'), async () => { throw new Error('sin espacio'); }, nada);
+  await assert.rejects(m.cambiarYo('Otro Nombre', []), /sin espacio/);
+  assert.equal(m.yo().nombre, 'Ana Perez');
+  await assert.rejects(m.cambiarYo('Ana', ['12']), /al menos 3/);
+});
+
+test('datos de ejemplo: cada reporte cuadra con su lista', () => {
+  const m = new Motor(datosDeEjemplo(HOY), async () => {}, nada);
+  for (const [p, t] of [['dia', tramo('dia', HOY)], ['mes', tramo('mes', HOY)], ['trimestre', TRIMESTRE], ['anio', tramo('anio', HOY)], ['rango', { desde: '2026-11-20', hasta: '2026-12-10' }]] as const) {
+    const r = m.reporte(p, t, HOY), total = m.movimientos(t).reduce((s, x) => s + x.gastoCentavos, 0);
+    assert.ok(total > 0, p);
+    assert.equal(r.gasto, total, p);
+    assert.equal(r.porComercio.reduce((s, x) => s + x.centavos, 0), total, p);
+    if (p !== 'dia') assert.equal(r.barras.reduce((s, x) => s + x.centavos, 0), total, p);
+    assert.equal(r.porTarjeta.reduce((s, x) => s + x.centavos, 0), r.tarjetas, p);
+  }
+  const mes = m.reporte('mes', tramo('mes', HOY), HOY);
+  assert.deepEqual([mes.porRevisar, mes.entradas], [1, 145000]);
+  assert.ok(mes.gastoAnterior! > 0);
+  assert.equal(m.reporte('anio', tramo('anio', HOY), HOY).gastoAnterior, null, 'los datos empiezan en octubre de 2025');
+});
+
+test('lo guardado va cifrado y solo abre con la contraseña', async () => {
+  const llave = await crearLlave('contrasena-larga'), d = { ...datosDeEjemplo(HOY), fuente: FUENTE };
+  const s = await sellar(d, llave), copia = JSON.stringify(s);
+  for (const x of ['PEREZ', 'SUPERMERCADO', 'script.google']) assert.ok(!copia.includes(x) && !atob(s.datos).includes(x));
+  assert.deepEqual((await abrir(leerCopia(copia), 'contrasena-larga')).datos, d);
+  await assert.rejects(abrir(s, 'contrasena-largA'), ClaveIncorrecta);
+  assert.notEqual((await sellar(d, llave)).iv, s.iv);
+  for (const x of ['', '{}', '[]', 'null', JSON.stringify({ ...s, vueltas: 1 })]) assert.throws(() => leerCopia(x), /no es una copia/);
+});
+
+test('el cajón guarda, borra y no deja que dos ventanas se pisen', async () => {
+  const llave = await crearLlave('contrasena-larga', undefined, 1000), s = await sellar(datosNuevos('Ana'), llave);
+  const a = new Cajon(), b = new Cajon();
+  assert.equal(await a.leer(), null);
+  await a.guardar(s);
+  assert.deepEqual(await b.leer(), s);
+  await b.guardar(s);
+  await assert.rejects(a.guardar(s), /otra ventana/);
+  await a.leer();
+  await a.guardar(s);
+  await a.borrar();
+  assert.equal(await new Cajon().leer(), null);
+});
+
+test('al salir a mitad de una lectura no se escribe nada más', async () => {
+  let m: Motor, guardados = 0, cierre: Promise<void> | null = null;
+  const g = gmail([compra, ej.dinersCompra, ej.titCompra, ej.jaPagos].map((x) => aviso(x)), (i) => { if (i === 3) { assert.equal(m.yo().gmail.leidos, null); cierre = m.cerrar(); } });
+  m = new Motor(datosNuevos(ej.YO), async () => { guardados++; }, g.recoger);
+  await m.conectar(FUENTE);
+  await assert.rejects(m.revisar(), /Vuelve a entrar/);
+  await cierre;
+  assert.equal(guardados, 1);
+});
+
+test('conectar otra vez detiene la lectura anterior', async () => {
+  let m: Motor, nueva: Promise<void> | null = null;
+  const g = gmail(Array.from({ length: 9 }, () => aviso(compra)), (i) => { if (i === 3 && !nueva) nueva = m.conectar({ ...FUENTE, clave: 'otra' }); });
+  m = new Motor(datosNuevos(ej.YO), async () => {}, g.recoger);
+  await m.conectar(FUENTE);
+  await m.revisar();
+  await nueva;
+  assert.deepEqual(g.pedidos, [null, '3', null]);
+});

@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.imateom.misgastos",
+  "appName": "Mis gastos",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "loggingBehavior": "none"
+}

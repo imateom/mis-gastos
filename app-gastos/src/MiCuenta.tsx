@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { fechaCorta, hoyEcuador, sumarDias } from '../nucleo/fechas';
+import { compartir } from './navegador';
+import { Aviso, Boton, Campo, Hoja, Opciones, Pantalla, Seccion, Texto } from './piezas';
+import { DEMO, borrarTodo, cambiarContrasena, copia, entrada, motor } from './telefono';
+import { useTema } from './tema';
+
+const DESDE = [['30', '1 mes'], ['90', '3 meses'], ['365', '1 año'], ['1095', '3 años']] as const;
+type Abierta = 'gmail' | 'contrasena' | 'borrar' | null;
+function cuando(iso: string): string {
+  const n = Date.parse(iso);
+  return `${fechaCorta(hoyEcuador(n))}, ${new Date(n - 5 * 3600000).toISOString().slice(11, 16)}`;
+}
+
+export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; revisar: () => Promise<void>; falla: string | null }) {
+  const c = useTema(), yo = motor().yo();
+  const [nombre, ponNombre] = useState(yo.nombre), [cuentas, ponCuentas] = useState(yo.cuentasPropias.join(', '));
+  const [hace, ponHace] = useState<(typeof DESDE)[number][0]>('90'), [abierta, abrir] = useState<Abierta>(null), [a, ponA] = useState(''), [b, ponB] = useState('');
+  const [error, ponError] = useState<string | null>(null), [hecho, ponHecho] = useState<string | null>(null), [ocupado, ocupar] = useState<string | null>(null);
+
+  const hacer = async (que: string, f: () => Promise<string | void>) => {
+    ocupar(que); ponError(null); ponHecho(null);
+    try { const m = await f(); if (m) ponHecho(m); } catch (e) { ponError((e as Error).message); }
+    ocupar(null);
+  };
+  const ver = (x: Abierta) => { ponError(null); ponHecho(null); ponA(''); ponB(''); abrir(x); };
+  const mal = error ? <Aviso error>{error}</Aviso> : null;
+  return (
+    <Pantalla cabecera={<>
+      <Texto talla="titulo" fuerte color={c.sobreCampo} accessibilityRole="header">Mi cuenta</Texto>
+      <Texto color={c.sobreCampo2}>Tus datos están solo en este teléfono, cifrados.</Texto>
+    </>}>
+      {abierta ? null : mal}
+      {hecho && !abierta ? <Texto fuerte color={c.entra}>{hecho}</Texto> : null}
+      <Seccion titulo="Avisos de mis bancos">
+        <Texto suave>{!yo.gmail.conectado ? 'Tu Gmail todavía no está conectado.' : yo.gmail.revisado ? `Última revisión: ${cuando(yo.gmail.revisado)}.` : 'Todavía no se revisa.'}</Texto>
+        {yo.gmail.leidos !== null ? <Aviso>{`Trayendo tus movimientos: ${yo.gmail.leidos} hasta ahora. Deja la app abierta.`}</Aviso> : null}
+        {falla ? <Aviso error>{falla}</Aviso> : null}
+        {yo.gmail.conectado ? <Boton segundo ocupado={ocupado === 'revisar'} onPress={() => hacer('revisar', revisar)}>Revisar ahora</Boton> : null}
+        <Boton segundo onPress={() => ver('gmail')}>{yo.gmail.conectado ? 'Cambiar la conexión' : 'Conectar mi Gmail'}</Boton>
+        {yo.sinLeer.length ? <View style={{ gap: 6 }}>
+          <Texto fuerte>Correos que no supe leer</Texto>
+          {yo.sinLeer.map((x, i) => <Texto key={i} talla="nota" suave>{x.asunto || 'Sin asunto'}, de {x.de}</Texto>)}
+        </View> : null}
+      </Seccion>
+      <Seccion titulo="Para reconocer mis cuentas">
+        <Campo rotulo="Nombre completo" value={nombre} onChangeText={ponNombre} ayuda="Como aparece en los avisos de tu banco." />
+        <Campo rotulo="Mis cuentas" value={cuentas} onChangeText={ponCuentas} ayuda="Solo los últimos números de cada una, separados por comas. Por ejemplo: 3303, 4444." />
+        <Boton ocupado={ocupado === 'guardar'} onPress={() => hacer('guardar', async () => {
+          await motor().cambiarYo(nombre, cuentas.split(/[,;\s]+/).filter(Boolean));
+          return 'Guardado.';
+        })}>Guardar</Boton>
+      </Seccion>
+      <Seccion titulo="Copia de seguridad">
+        <Texto suave>Si pierdes el teléfono o borras la app, la copia recupera tus datos y correcciones. Se abre con tu contraseña actual.</Texto>
+        <Boton segundo ocupado={ocupado === 'copia'} onPress={() => hacer('copia', async () => ((await compartir(`mis-gastos-${hoyEcuador()}.json`, JSON.stringify(await copia()))) ? 'Copia lista.' : undefined))}>Guardar una copia</Boton>
+      </Seccion>
+      <Seccion titulo="Seguridad">
+        <Boton segundo onPress={() => ver('contrasena')}>Cambiar mi contraseña</Boton>
+        <Boton segundo onPress={() => { entrada.salir(); onSalir(); }}>Salir</Boton>
+        <Boton segundo onPress={() => ver('borrar')}>Borrar mis datos</Boton>
+      </Seccion>
+
+      <Hoja titulo="Conectar mi Gmail" abierta={abierta === 'gmail'} onCerrar={() => abrir(null)}>
+        <Texto>Pega los dos datos que te dio el programa de tu Gmail. La app recibe solo los avisos de tus bancos.</Texto>
+        <Campo rotulo="Dirección" value={a} onChangeText={ponA} autoCapitalize="none" autoCorrect={false} placeholder="https://script.google.com/macros/s/…/exec" />
+        <Campo rotulo="Clave" value={b} onChangeText={ponB} autoCapitalize="none" autoCorrect={false} secureTextEntry autoComplete="off" />
+        <View style={{ gap: 8 }}>
+          <Texto talla="nota" fuerte>Traer movimientos desde hace</Texto>
+          <Opciones lista={DESDE} valor={hace} onCambio={ponHace} />
+          <Texto talla="nota" suave>1 año puede tardar unos 15 minutos y 3 años cerca de una hora. Si se corta, sigue donde quedó.</Texto>
+        </View>
+        {mal}
+        <Boton ocupado={ocupado === 'conectar'} onPress={() => hacer('conectar', async () => {
+          if (DEMO) throw new Error('La demostración no se conecta a Gmail.');
+          await motor().conectar({ direccion: a.trim(), clave: b.trim() }, sumarDias(hoyEcuador(), -Number(hace)));
+          abrir(null);
+          void revisar();
+          return 'Gmail conectado.';
+        })}>Conectar</Boton>
+        {yo.gmail.conectado && !DEMO ? <Boton segundo onPress={() => hacer('quitar', async () => { await motor().desconectar(); abrir(null); })}>Dejar de recoger mis avisos</Boton> : null}
+      </Hoja>
+      <Hoja titulo="Cambiar mi contraseña" abierta={abierta === 'contrasena'} onCerrar={() => abrir(null)}>
+        <Campo rotulo="Contraseña actual" value={a} onChangeText={ponA} secureTextEntry autoComplete="current-password" />
+        <Campo rotulo="Contraseña nueva" value={b} onChangeText={ponB} secureTextEntry autoComplete="new-password" ayuda="Al menos 8 caracteres. Las copias que ya hiciste se abren con la anterior." />
+        {mal}
+        <Boton ocupado={ocupado === 'contrasena'} onPress={() => hacer('contrasena', async () => { await cambiarContrasena(a, b); abrir(null); return 'Contraseña cambiada.'; })}>Cambiar</Boton>
+      </Hoja>
+      <Hoja titulo="Borrar mis datos" abierta={abierta === 'borrar'} onCerrar={() => abrir(null)}>
+        <Texto>Se borra todo lo que la app guarda en este teléfono. Los correos de tu Gmail no se tocan.</Texto>
+        <Campo rotulo="Escribe BORRAR para confirmar" value={a} onChangeText={ponA} autoCapitalize="characters" autoCorrect={false} />
+        {mal}
+        <Boton ocupado={ocupado === 'borrar'} onPress={() => hacer('borrar', async () => {
+          if (a.trim().toUpperCase() !== 'BORRAR') throw new Error('Escribe BORRAR para confirmar.');
+          await borrarTodo();
+          onSalir();
+        })}>Borrar todo</Boton>
+      </Hoja>
+    </Pantalla>
+  );
+}

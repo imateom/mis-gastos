@@ -1,0 +1,54 @@
+import type { Entidad, Tipo } from '../../lector-avisos/src/lector.ts';
+import type { Flujo } from '../../lector-avisos/src/conciliar.ts';
+export type { Entidad, Flujo, Tipo };
+
+/** Lo que la persona puede decir de un movimiento que la app no clasificó bien. */
+export type Correccion = 'salida' | 'interno' | 'entrada';
+
+export interface Vista {
+  id: string;
+  fecha: string;
+  hora: string | null;
+  titulo: string;
+  detalle: string | null;
+  /** Cuenta o tarjeta, por ejemplo "Diners ·777". */
+  medio: string;
+  entidad: Entidad;
+  tipo: Tipo;
+  flujo: Flujo;
+  centavos: number;
+  costoCentavos: number;
+  /** Lo único que se suma en los reportes de gasto. */
+  gastoCentavos: number;
+  corregido: boolean;
+  /** Cuántos correos hablaron de este mismo movimiento. */
+  avisos: number;
+}
+
+export interface Suma { nombre: string; centavos: number; veces: number }
+export interface Barra { desde: string; hasta: string; centavos: number }
+export interface Reporte {
+  desde: string;
+  hasta: string;
+  gasto: number;
+  /** null si los movimientos guardados empiezan después: comparar engañaría. */
+  gastoAnterior: number | null;
+  /** Consumos con tarjeta de débito o crédito. Son parte del gasto. */
+  tarjetas: number;
+  /** Transferencias entre cuentas propias. No son gasto. */
+  entreCuentas: number;
+  /** Pagos de tarjetas de crédito. No son gasto: las compras ya se contaron. */
+  pagosTarjeta: number;
+  entradas: number;
+  porRevisar: number;
+  barras: Barra[];
+  porComercio: Suma[];
+  porTarjeta: Suma[];
+}
+
+export interface Yo {
+  nombre: string;
+  cuentasPropias: string[];
+  gmail: { conectado: boolean; revisado: string | null; ultimoAviso: string | null; leidos: number | null };
+  sinLeer: { de: string; asunto: string; recibido: string }[];
+}
