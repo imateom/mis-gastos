@@ -114,7 +114,7 @@ export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; 
 const SIGNO: Record<Vista['flujo'], string> = { salida: '', entrada: '+', interno: '', anulado: '', revisar: '' };
 const NOTA: Partial<Record<Vista['flujo'], string>> = { interno: 'No es gasto', anulado: 'Anulado', revisar: 'Por revisar' };
 export function Movimiento({ m, onPress }: { m: Vista; onPress: () => void }) {
-  const c = useTema(), nota = NOTA[m.flujo];
+  const c = useTema(), nota = NOTA[m.flujo] ?? (m.anotado ? (m.anotado < m.centavos ? `Sin anotar ${dinero(m.centavos - m.anotado)}` : 'Ya anotado') : undefined);
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.mov, { borderColor: c.linea, opacity: pressed ? 0.6 : 1 }]}>
       <View style={{ flex: 1, minWidth: 0 }}>

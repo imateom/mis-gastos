@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { diasEntre, hoyEcuador, nombreDia, nombreTramo, sumarDias, tramo, vecino, type Periodo, type Tramo } from '../nucleo/fechas';
 import type { Vista } from '../nucleo/tipos';
+import { Anotar } from './Anotar';
 import { Calendario } from './Calendario';
 import { Detalle } from './Detalle';
 import { Barras, Resumen, Sumas, compara } from './graficos';
 import { motor } from './telefono';
-import { Aviso, Campo, Icono, Movimiento, Opciones, Pantalla, Seccion, Texto, s } from './piezas';
+import { Aviso, Boton, Campo, Icono, Movimiento, Opciones, Pantalla, Seccion, Texto, s } from './piezas';
 import { dinero, mayuscula, useTema } from './tema';
 
 const enCurso = (t: Tramo, hoy: string) => hoy >= t.desde && hoy < t.hasta;
@@ -18,7 +19,7 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
   const c = useTema(), hoy = hoyEcuador(), mes = tramo('mes', hoy);
   const r = motor().reporte('mes', mes, hoy), l = motor().movimientos(mes);
   const [abierto, abrir] = useState<Vista | null>(null);
-  const { leidos } = motor().yo().gmail;
+  const { gmail: { leidos }, sinCopia } = motor().yo(), [anotando, anotar] = useState(false);
   const gastoHoy = l.filter((m) => m.fecha === hoy).reduce((a, m) => a + m.gastoCentavos, 0);
   return (
     <Pantalla cabecera={<>
@@ -29,10 +30,12 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
         <Texto color={c.sobreCampo}>Hoy, {nombreDia(hoy)}</Texto><Texto talla="sub" fuerte color={c.sobreCampo}>{dinero(gastoHoy)}</Texto>
       </View>
     </>}>
+        <Boton onPress={() => anotar(true)}>Anotar gasto en efectivo</Boton>
         {leidos !== null ? <Aviso>{`Trayendo tus movimientos: ${leidos} hasta ahora. Deja la app abierta.`}</Aviso> : null}
         {falla ? <Aviso error>{falla}</Aviso> : null}
         {conectado ? null : <Aviso onPress={() => ir('cuenta')}>Conecta tu Gmail para que lleguen tus movimientos.</Aviso>}
         {r.porRevisar ? <Aviso onPress={() => ir('movimientos', 'revisar')}>{r.porRevisar === 1 ? 'Hay 1 movimiento que no sé si es gasto. Tócalo para decirme.' : `Hay ${r.porRevisar} movimientos que no sé si son gasto. Tócalos para decirme.`}</Aviso> : null}
+        {sinCopia >= 10 ? <Aviso onPress={() => ir('cuenta')}>{`Tienes ${sinCopia} gastos anotados sin copia de seguridad. Tócalo para guardarla.`}</Aviso> : null}
         <Seccion titulo="Día a día"><Barras barras={r.barras} hoy={hoy} /></Seccion>
         <Seccion titulo="Consumos de mis tarjetas">
           {r.porTarjeta.length ? <Sumas lista={r.porTarjeta} unidad="consumo" /> : <Texto suave>Aún no hay consumos este mes.</Texto>}
@@ -44,8 +47,9 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
           <View>{l.slice(0, 5).map((m) => <Movimiento key={m.id} m={m} onPress={() => abrir(m)} />)}</View>
           {l.length ? (
             <Pressable accessibilityRole="button" onPress={() => ir('movimientos')} style={{ minHeight: 44, justifyContent: 'center' }}><Texto fuerte color={c.marca}>Ver todos</Texto></Pressable>
-          ) : <Texto suave>Tus movimientos aparecerán aquí cuando lleguen los avisos de tus bancos.</Texto>}
+          ) : <Texto suave>Tus movimientos aparecerán aquí cuando lleguen los avisos de tus bancos o anotes un gasto.</Texto>}
         </Seccion>
+      <Anotar abierta={anotando} onCerrar={() => anotar(false)} />
       <Detalle m={abierto} onCerrar={() => abrir(null)} />
     </Pantalla>
   );
@@ -71,7 +75,7 @@ const plano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 
 export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
   const c = useTema(), hoy = hoyEcuador();
-  const [t, ponT] = useState(tramo('mes', hoy)), [filtro, filtrar] = useState<Filtro>(filtroInicial), [buscado, buscar] = useState('');
+  const [t, ponT] = useState(tramo('mes', hoy)), [filtro, filtrar] = useState<Filtro>(filtroInicial), [buscado, buscar] = useState(''), [anotando, anotar] = useState(false);
   const [abierto, abrir] = useState<Vista | null>(null);
   const visibles = motor().movimientos(t).filter((m) => PASA[filtro](m) && plano(`${m.titulo} ${m.detalle ?? ''} ${m.medio}`).includes(plano(buscado.trim())));
   const dias = new Map<string, Vista[]>();
@@ -82,6 +86,7 @@ export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
       <Navega p="mes" t={t} hoy={hoy} onCambio={ponT} />
     </>}>
       <View style={{ gap: 16 }}>
+        <Boton segundo onPress={() => anotar(true)}>Anotar gasto en efectivo</Boton>
         <Campo rotulo="Buscar" value={buscado} onChangeText={buscar} placeholder="Comercio, cuenta o detalle" autoCorrect={false} />
         <Opciones lista={FILTROS} valor={filtro} onCambio={filtrar} />
       </View>
@@ -97,6 +102,7 @@ export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
           </View>
         ))}
       </View>
+      <Anotar abierta={anotando} onCerrar={() => anotar(false)} />
       <Detalle m={abierto} onCerrar={() => abrir(null)} />
     </Pantalla>
   );
@@ -129,6 +135,7 @@ export function Reportes() {
         <Resumen filas={[
           ...(dias > 1 ? [['Promedio por día', Math.round(r.gasto / dias)] as [string, number]] : []),
           ['Consumos con tarjeta', r.tarjetas, 'Incluidos en el gasto'],
+          ...(r.efectivo ? [['Gastos en efectivo', r.efectivo, 'Los que anotaste, incluidos en el gasto'] as [string, number, string]] : []),
           ['Entre mis cuentas', r.entreCuentas, 'No es gasto'],
           ['Pagos de mis tarjetas', r.pagosTarjeta, 'No es gasto'],
           ['Dinero que recibí', r.entradas],

@@ -13,13 +13,16 @@ export interface Vista {
   detalle: string | null;
   /** Cuenta o tarjeta, por ejemplo "Diners ·777". */
   medio: string;
-  entidad: Entidad;
-  tipo: Tipo;
+  entidad: Entidad | 'efectivo';
+  /** 'efectivo' es un gasto que la persona anotó a mano. */
+  tipo: Tipo | 'efectivo';
   flujo: Flujo;
   centavos: number;
   costoCentavos: number;
   /** Lo único que se suma en los reportes de gasto. */
   gastoCentavos: number;
+  /** De un retiro, cuánto ya se anotó como gasto en efectivo. No se cuenta otra vez. */
+  anotado: number;
   corregido: boolean;
   /** Cuántos correos hablaron de este mismo movimiento. */
   avisos: number;
@@ -35,6 +38,8 @@ export interface Reporte {
   gastoAnterior: number | null;
   /** Consumos con tarjeta de débito o crédito. Son parte del gasto. */
   tarjetas: number;
+  /** Gastos en efectivo anotados a mano. Son parte del gasto. */
+  efectivo: number;
   /** Transferencias entre cuentas propias. No son gasto. */
   entreCuentas: number;
   /** Pagos de tarjetas de crédito. No son gasto: las compras ya se contaron. */
@@ -51,4 +56,6 @@ export interface Yo {
   cuentasPropias: string[];
   gmail: { conectado: boolean; revisado: string | null; ultimoAviso: string | null; leidos: number | null };
   sinLeer: { de: string; asunto: string; recibido: string }[];
+  /** Gastos anotados a mano que no están en la última copia de seguridad. */
+  sinCopia: number;
 }

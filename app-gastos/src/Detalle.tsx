@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { nombreDia } from '../nucleo/fechas';
 import type { Correccion, Vista } from '../nucleo/tipos';
+import { Anotar } from './Anotar';
 import { Aviso, Boton, Hoja, Opciones, Texto, s } from './piezas';
 import { motor } from './telefono';
 import { dinero, mayuscula } from './tema';
@@ -20,6 +21,7 @@ export function Detalle({ m, onCerrar }: { m: Vista | null; onCerrar: () => void
     } catch (e) { ponError((e as Error).message); }
   };
   const fila = (a: string, b: string | null) => b ? <View key={a} style={s.fila}><Texto suave style={{ flex: 1 }}>{a}</Texto><Texto style={{ flexShrink: 1, textAlign: 'right' }}>{b}</Texto></View> : null;
+  if (v?.tipo === 'efectivo') return <Anotar abierta={!!m} m={v} onCerrar={onCerrar} />;
   return (
     <Hoja titulo={v?.titulo ?? ''} abierta={!!m} onCerrar={onCerrar}>
       {v ? <>
@@ -38,8 +40,11 @@ export function Detalle({ m, onCerrar }: { m: Vista | null; onCerrar: () => void
           {fila('Cuenta o tarjeta', v.medio)}
           {fila('Detalle', v.detalle)}
           {fila('Costo de la operación', v.costoCentavos ? dinero(v.costoCentavos) : null)}
+          {v.anotado ? fila('Ya anotado en efectivo', dinero(v.anotado)) : null}
+          {v.anotado ? fila('Cuenta como gasto', dinero(v.gastoCentavos)) : null}
           {fila('Avisos del banco', v.avisos > 1 ? `${v.avisos}, contados una sola vez` : null)}
         </View>
+        {v.tipo === 'retiro' && v.flujo === 'salida' ? <Texto talla="nota" suave>Los gastos en efectivo que anotes después de este retiro se descuentan de aquí, para no contarlos dos veces.</Texto> : null}
       </> : null}
     </Hoja>
   );

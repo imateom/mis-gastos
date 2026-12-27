@@ -1,5 +1,6 @@
 import { conciliar, type Persona } from '../../lector-avisos/src/conciliar.ts';
 import type { Entidad, Movimiento, Tipo } from '../../lector-avisos/src/lector.ts';
+import { repartir, type Manual } from './efectivo.ts';
 import { diasEntre, sumarDias, tramo, type Tramo } from './fechas.ts';
 import type { Barra, Correccion, Reporte, Suma, Vista } from './tipos.ts';
 
@@ -24,6 +25,8 @@ function medio(m: Movimiento): string {
   return fin ? `${nombre} ·${fin}` : nombre;
 }
 
+const reciente = (a: Vista, b: Vista) => (b.fecha + (b.hora ?? '')).localeCompare(a.fecha + (a.hora ?? ''));
+
 export function vistas(movs: Guardado[], persona: Persona, correcciones: Map<string, Correccion>, t: Tramo): Vista[] {
   // De dos avisos repetidos se queda el primero: que sea el que la persona corrigió.
   const orden = [...movs].sort((a, b) => Number(correcciones.has(b.id)) - Number(correcciones.has(a.id)));
@@ -46,10 +49,20 @@ export function vistas(movs: Guardado[], persona: Persona, correcciones: Map<str
         id: corregido?.id ?? m.id, fecha: m.fecha, hora: m.hora, titulo,
         detalle: concepto ?? (lugar && frase(lugar)) ?? (titulo === TIPO[m.tipo] ? null : TIPO[m.tipo]),
         medio: medio(m), entidad: m.entidad, tipo: m.tipo, flujo,
-        centavos: m.centavos, costoCentavos: costo, gastoCentavos: gasto, corregido: !!corregido, avisos: todos.length,
+        centavos: m.centavos, costoCentavos: costo, gastoCentavos: gasto, anotado: 0, corregido: !!corregido, avisos: todos.length,
       };
     })
-    .sort((a, b) => (b.fecha + (b.hora ?? '')).localeCompare(a.fecha + (a.hora ?? '')));
+    .sort(reciente);
+}
+
+/** Junta los gastos anotados a mano y descuenta de los retiros lo que ya se anotó. `retiros` son todos los guardados, de cualquier fecha. */
+export function conEfectivo(l: Vista[], retiros: Vista[], manuales: Record<string, Manual>, t: Tramo): Vista[] {
+  const usado = repartir(retiros.filter((r) => r.tipo === 'retiro' && r.flujo === 'salida'), Object.values(manuales));
+  const propios = Object.entries(manuales).filter(([, g]) => g.fecha >= t.desde && g.fecha <= t.hasta).map(([id, g]): Vista => ({
+    id, fecha: g.fecha, hora: null, titulo: g.que, detalle: null, medio: 'Efectivo', entidad: 'efectivo', tipo: 'efectivo', flujo: 'salida',
+    centavos: g.centavos, costoCentavos: 0, gastoCentavos: g.centavos, anotado: 0, corregido: false, avisos: 0,
+  }));
+  return [...l.map((v) => { const n = usado.get(v.id); return n ? { ...v, anotado: n, gastoCentavos: v.gastoCentavos - n } : v; }), ...propios].sort(reciente);
 }
 
 const suma = (l: Vista[], f: (v: Vista) => number) => l.reduce((s, v) => s + f(v), 0);
@@ -89,12 +102,13 @@ export function resumir(l: Vista[], anteriores: Vista[] | null, t: Tramo): Repor
     gasto: suma(gastos, (v) => v.gastoCentavos),
     gastoAnterior: anteriores && suma(anteriores, (v) => v.gastoCentavos),
     tarjetas: suma(compras, (v) => v.gastoCentavos),
+    efectivo: suma(gastos.filter((v) => v.tipo === 'efectivo'), (v) => v.gastoCentavos),
     entreCuentas: suma(l.filter((v) => v.flujo === 'interno' && !pagos.includes(v)), (v) => v.centavos),
     pagosTarjeta: suma(pagos, (v) => v.centavos),
     entradas: suma(de('entrada'), (v) => v.centavos),
     porRevisar: de('revisar').length,
     barras: barras(l, t),
-    porComercio: agrupar(gastos, (v) => (v.flujo === 'interno' ? 'Costos de transferencias' : v.titulo)),
+    porComercio: agrupar(gastos, (v) => (v.flujo === 'interno' ? 'Costos de transferencias' : v.tipo === 'retiro' ? 'Efectivo sin anotar' : v.titulo)),
     porTarjeta: agrupar(compras, (v) => v.medio),
   };
 }

@@ -38,7 +38,7 @@ export function Entrar({ onEntrar }: { onEntrar: () => void }) {
         <Texto>3. Elige Agregar a inicio y confirma.</Texto>
         <Texto>4. Cierra Safari y abre Mis gastos desde su ícono.</Texto>
       </View> : modo === 'olvido' ? <View style={{ gap: 18 }}>
-        <Texto>Nadie puede recuperar tu contraseña. Puedes borrar lo guardado en este teléfono y empezar de nuevo: tus movimientos vuelven a leerse de Gmail, pero se pierden tus correcciones, salvo que tengas una copia.</Texto>
+        <Texto>Nadie puede recuperar tu contraseña. Puedes borrar lo guardado en este teléfono y empezar de nuevo: tus movimientos vuelven a leerse de Gmail, pero se pierden tus correcciones y los gastos en efectivo que anotaste, salvo que tengas una copia.</Texto>
         <Campo rotulo="Escribe BORRAR para confirmar" value={otra} onChangeText={ponOtra} autoCapitalize="characters" autoCorrect={false} />
         {error ? <Aviso error>{error}</Aviso> : null}
         <Boton onPress={async () => {

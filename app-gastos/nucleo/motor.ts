@@ -1,7 +1,8 @@
 import type { Almacen } from '../../lector-avisos/src/aviso.ts';
 import { VERSION_LECTOR, type Movimiento } from '../../lector-avisos/src/lector.ts';
-import { anterior, sumarDias, type Periodo, type Tramo } from './fechas.ts';
-import { MARGEN_DIAS, resumir, vistas, type Guardado } from './reporte.ts';
+import type { Manual } from './efectivo.ts';
+import { anterior, esFecha, sumarDias, type Periodo, type Tramo } from './fechas.ts';
+import { MARGEN_DIAS, conEfectivo, resumir, vistas, type Guardado } from './reporte.ts';
 import type { Correccion, Reporte, Vista, Yo } from './tipos.ts';
 
 export interface Fuente { direccion: string; clave: string }
@@ -20,6 +21,10 @@ export interface Datos {
   sinLeer: Record<string, { de: string; asunto: string; recibido: string }>;
   /** Con qué versión del lector se leyeron los avisos. Falta en los datos anteriores a la 2. */
   lector?: number;
+  /** Gastos en efectivo que la persona anotó. Falta en los datos anteriores a la 0.2. */
+  manuales?: Record<string, Manual>;
+  /** Cuándo se hizo la última copia de seguridad. */
+  respaldado?: string;
 }
 
 export const datosNuevos = (nombre: string): Datos => ({
@@ -90,6 +95,7 @@ export class Motor {
       nombre: d.nombre, cuentasPropias: d.cuentasPropias,
       gmail: { conectado: !!d.fuente, revisado: d.revisado, ultimoAviso: d.ultimoAviso, leidos: this.leidos },
       sinLeer: Object.values(d.sinLeer).sort((a, b) => b.recibido.localeCompare(a.recibido)).slice(0, 20),
+      sinCopia: Object.values(d.manuales ?? {}).filter((g) => !d.respaldado || g.cambiado > d.respaldado).length,
     };
   }
 
@@ -103,7 +109,12 @@ export class Motor {
     const d = this.datos, desde = sumarDias(t.desde, -MARGEN_DIAS), hasta = sumarDias(t.hasta, MARGEN_DIAS);
     const l: Guardado[] = [];
     for (const [id, m] of Object.entries(d.movimientos)) if (m.fecha >= desde && m.fecha <= hasta) l.push({ ...m, id });
-    return vistas(l, { nombres: [d.nombre], cuentasPropias: d.cuentasPropias }, new Map(Object.entries(d.correcciones)), t);
+    const persona = { nombres: [d.nombre], cuentasPropias: d.cuentasPropias }, correcciones = new Map(Object.entries(d.correcciones));
+    const v = vistas(l, persona, correcciones, t), manuales = d.manuales ?? {};
+    if (!Object.keys(manuales).length) return v;
+    const retiros: Guardado[] = [];
+    for (const [id, m] of Object.entries(d.movimientos)) if (m.tipo === 'retiro' || m.tipo === 'retiro_fallido') retiros.push({ ...m, id });
+    return conEfectivo(v, vistas(retiros, persona, correcciones, { desde: '', hasta: '9' }), manuales, t);
   }
 
   reporte(p: Periodo, t: Tramo, hoy: string): Reporte {
@@ -119,6 +130,25 @@ export class Motor {
       const { [id]: _, ...resto } = d.correcciones;
       return { correcciones: c ? { ...resto, [id]: c } : resto };
     });
+  }
+
+  /** Guarda un gasto en efectivo. Con `id` cambia uno ya anotado. */
+  async anotar(g: { centavos: number | null; que: string; fecha: string }, hoy: string, id: string = `mano-${crypto.randomUUID()}`): Promise<void> {
+    const { centavos, fecha } = g, que = g.que.trim().replace(/\s+/g, ' ');
+    if (!centavos) throw new Error('Escribe cuánto gastaste, por ejemplo 1,50.');
+    if (!que) throw new Error('Escribe en qué gastaste.');
+    if (que.length > 60) throw new Error('Escribe en qué gastaste con menos palabras.');
+    if (!esFecha(fecha) || fecha > hoy) throw new Error('Elige una fecha que no sea futura.');
+    await this.cambiar((d) => ({ manuales: { ...d.manuales, [id]: { fecha, centavos, que: que.charAt(0).toLocaleUpperCase('es') + que.slice(1), cambiado: new Date().toISOString() } } }));
+  }
+  async borrarAnotado(id: string): Promise<void> {
+    await this.cambiar((d) => {
+      const { [id]: _, ...manuales } = d.manuales ?? {};
+      return { manuales };
+    });
+  }
+  async copiaHecha(cuando: string): Promise<void> {
+    await this.cambiar(() => ({ respaldado: cuando }));
   }
 
   /** Lee solo la primera página; `revisar` trae el resto. La conexión se guarda solo si funcionó. Cambiarla vuelve a leer desde el inicio; los repetidos no se duplican. */

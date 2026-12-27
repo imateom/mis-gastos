@@ -59,5 +59,7 @@ export function datosDeEjemplo(hoy: string): Datos {
   guardar({ entidad: 'jardin_azuayo', tipo: 'transferencia', centavos: 2500, fecha: ayer, hora: '16:20:00', concepto: 'Cuota', origen: { nombre: 'ANA PEREZ LOPEZ', cuenta: '88XXX08', entidad: null }, destino: { nombre: 'MORA VEGA ELENA', cuenta: '77XXXX9999', entidad: null } });
   for (const tipo of ['compra', 'compra_anulada'] as const) guardar({ entidad: 'titanium', tipo, centavos: 1899, fecha: antier, hora: '11:30:00', comercio: 'TIENDA EN LINEA', cuenta: '888' });
   const ahora = new Date().toISOString();
+  for (const [i, [que, centavos, dias]] of ([['Pan', 150, 1], ['Frutas del mercado', 625, 3], ['Taxi', 200, 6]] as const).entries())
+    (datos.manuales ??= {})[`mano-${i}`] = { fecha: sumarDias(hoy, -dias), centavos, que, cambiado: ahora };
   return { ...datos, cuentasPropias: ['3303', '4444'], fuente: { direccion: 'demostracion', clave: '' }, revisado: ahora, ultimoAviso: ahora };
 }

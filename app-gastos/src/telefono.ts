@@ -88,10 +88,10 @@ export async function borrarTodo() {
 }
 
 /** La copia va cifrada con la misma contraseña de la app. */
-export async function copia(): Promise<Sellado> {
+export async function copia(): Promise<{ sellado: Sellado; hecha: string }> {
   if (!actual?.llave) throw new Error('La demostración no guarda copias.');
   const { motor: m, llave } = actual;
-  let s: Sellado | null = null;
-  await m.enFila(async (d) => { s = await sellar(d, llave); });
-  return s!;
+  let s: Sellado | null = null, hecha = '';
+  await m.enFila(async (d) => { hecha = new Date().toISOString(); s = await sellar({ ...d, respaldado: hecha }, llave); });
+  return { sellado: s!, hecha };
 }

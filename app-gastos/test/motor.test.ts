@@ -113,6 +113,7 @@ test('un lector mejorado corrige lo guardado una sola vez y conserva las correcc
 test('si dos avisos resultan ser el mismo, se conserva el que la persona corrigió', () => {
   const d = datosDeEjemplo(HOY), [id, mov] = Object.entries(d.movimientos).find(([, x]) => x.tipo === 'compra' && x.fecha >= TRIMESTRE.desde)!;
   d.movimientos = { a: { ...mov, referencia: '77' }, [id]: { ...mov, referencia: '77' } };
+  d.manuales = {};
   d.correcciones = { [id]: 'interno' };
   assert.deepEqual(new Motor(d, async () => {}, nada).movimientos(TRIMESTRE).map((x) => [x.id, x.corregido]), [[id, true]]);
 });

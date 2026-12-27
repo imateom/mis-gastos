@@ -53,8 +53,14 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
         })}>Guardar</Boton>
       </Seccion>
       <Seccion titulo="Copia de seguridad">
-        <Texto suave>Si pierdes el teléfono o borras la app, la copia recupera tus datos y correcciones. Se abre con tu contraseña actual.</Texto>
-        <Boton segundo ocupado={ocupado === 'copia'} onPress={() => hacer('copia', async () => ((await compartir(`mis-gastos-${hoyEcuador()}.json`, JSON.stringify(await copia()))) ? 'Copia lista.' : undefined))}>Guardar una copia</Boton>
+        <Texto suave>Si pierdes el teléfono o borras la app, la copia recupera tus datos y correcciones. Se abre con tu contraseña actual. Los gastos en efectivo que anotas no están en tu Gmail: solo se recuperan con una copia.</Texto>
+        {yo.sinCopia ? <Texto fuerte>{yo.sinCopia === 1 ? 'Hay 1 gasto anotado que no está en tu última copia.' : `Hay ${yo.sinCopia} gastos anotados que no están en tu última copia.`}</Texto> : null}
+        <Boton segundo ocupado={ocupado === 'copia'} onPress={() => hacer('copia', async () => {
+          const { sellado, hecha } = await copia();
+          if (!(await compartir(`mis-gastos-${hoyEcuador()}.json`, JSON.stringify(sellado)))) return;
+          await motor().copiaHecha(hecha);
+          return 'Copia lista.';
+        })}>Guardar una copia</Boton>
       </Seccion>
       <Seccion titulo="Seguridad">
         <Boton segundo onPress={() => ver('contrasena')}>Cambiar mi contraseña</Boton>
@@ -88,7 +94,7 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
         <Boton ocupado={ocupado === 'contrasena'} onPress={() => hacer('contrasena', async () => { await cambiarContrasena(a, b); abrir(null); return 'Contraseña cambiada.'; })}>Cambiar</Boton>
       </Hoja>
       <Hoja titulo="Borrar mis datos" abierta={abierta === 'borrar'} onCerrar={() => abrir(null)}>
-        <Texto>Se borra todo lo que la app guarda en este teléfono. Los correos de tu Gmail no se tocan.</Texto>
+        <Texto>Se borra todo lo que la app guarda en este teléfono, también los gastos en efectivo que anotaste. Los correos de tu Gmail no se tocan.</Texto>
         <Campo rotulo="Escribe BORRAR para confirmar" value={a} onChangeText={ponA} autoCapitalize="characters" autoCorrect={false} />
         {mal}
         <Boton ocupado={ocupado === 'borrar'} onPress={() => hacer('borrar', async () => {
