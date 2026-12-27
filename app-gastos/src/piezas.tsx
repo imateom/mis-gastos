@@ -68,6 +68,24 @@ export function Opciones<V extends string>({ lista, valor, onCambio }: { lista: 
   );
 }
 
+/** Como `Opciones`, pero se pueden elegir varias. */
+export function Varias<V extends string>({ lista, valor, onCambio }: { lista: readonly (readonly [V, string])[]; valor: V[]; onCambio: (v: V[]) => void }) {
+  const c = useTema();
+  return (
+    <View style={s.opciones}>
+      {lista.map(([v, n]) => {
+        const si = valor.includes(v);
+        return (
+          <Pressable key={v} accessibilityRole="checkbox" accessibilityLabel={n} accessibilityState={{ checked: si }} aria-checked={si} onPress={() => onCambio(lista.map(([x]) => x).filter((x) => (x === v ? !si : valor.includes(x))))}
+            style={[s.opcion, { backgroundColor: si ? c.marca : c.zona }]}>
+            <Texto talla="nota" fuerte color={si ? c.sobreMarca : c.tinta}>{si ? `✓ ${n}` : n}</Texto>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Aviso({ children, error, onPress }: { children: string; error?: boolean; onPress?: () => void }) {
   const c = useTema();
   return (

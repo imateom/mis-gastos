@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { autenticidad, procesarAviso, type Almacen, type AvisoGmail } from '../src/aviso.ts';
 import { ErrorAlRecoger, recoger } from '../src/recoger.ts';
+import { programarReportes, type Frecuencia, type Totales } from '../src/reportes.ts';
 import { REMITENTES, type Movimiento } from '../src/lector.ts';
 import { jepCompraHtml, picCodigo } from './ejemplos.ts';
 
@@ -51,10 +52,11 @@ function abrir(crudo: string, comoTexto: boolean): object {
 /** Ejecuta Codigo.gs con un Google simulado. */
 function google(correos: Correo[], comoTexto = false) {
   const props = new Map<string, string>();
-  const g = { props, consultas: [] as string[], lecturas: 0, frenos: 0, esperas: 0, registro: [] as string[], pedidos: [] as [string, RequestInit][] };
+  const g = { props, consultas: [] as string[], lecturas: 0, frenos: 0, esperas: 0, registro: [] as string[], hoy: '2026-12-27', buzon: [] as { labelIds: string[]; raw: string }[], relojes: [] as string[], pedidos: [] as [string, RequestInit][] };
   const ctx = vm.createContext({
     console: { log: (s: string) => g.registro.push(s), error() {} },
-    Gmail: { Users: { Messages: {
+    Gmail: { Users: { getProfile: () => ({ emailAddress: 'ana@example.com' }), Messages: {
+      insert: (m: { labelIds: string[]; raw: string }, yo: string) => { assert.equal(yo, 'me'); g.buzon.push(m); },
       list: (_: string, o: { q: string; pageToken?: string }) => {
         g.consultas.push(o.q);
         const desde = Number(o.q.match(/after:(\d+)/)![1]) * 1000;
@@ -74,9 +76,20 @@ function google(correos: Correo[], comoTexto = false) {
       newBlob: (b: number[]) => ({ getDataAsString: (l: string) => new TextDecoder(l).decode(Uint8Array.from(b)) }),
       sleep: () => { g.esperas++; },
       getUuid: () => crypto.randomUUID(),
+      formatDate: (_: Date, zona: string) => { assert.equal(zona, 'America/Guayaquil'); return g.hoy; },
+      Charset: { UTF_8: 'utf8' },
+      base64Encode: (s: string, l: 'utf8') => Buffer.from(s, l).toString('base64'),
+      base64EncodeWebSafe: (s: string, l: 'utf8') => Buffer.from(s, l).toString('base64url'),
     },
     PropertiesService: { getScriptProperties: () => ({
-      getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => props.set(k, v) }) },
+      getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => { assert.ok(v.length < 9000); props.set(k, v); },
+      deleteProperty: (k: string) => props.delete(k), getKeys: () => [...props.keys()] }) },
+    ScriptApp: {
+      AuthMode: { FULL: 'full' }, requireAllScopes: (m: string) => assert.equal(m, 'full'),
+      getProjectTriggers: () => g.relojes.map((f) => ({ getHandlerFunction: () => f })),
+      deleteTrigger: (t: { getHandlerFunction(): string }) => { g.relojes = g.relojes.filter((f) => f !== t.getHandlerFunction()); },
+      newTrigger: (f: string) => ({ timeBased: () => ({ everyDays: () => ({ atHour: () => ({ create: () => g.relojes.push(f) }) }) }) }),
+    },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s: string) => ({ setMimeType: () => s }) },
   });
   vm.runInContext(readFileSync(new URL('../gmail/Codigo.gs', import.meta.url), 'utf8'), ctx);
@@ -86,6 +99,7 @@ function google(correos: Correo[], comoTexto = false) {
     return new Response(vm.runInContext('doPost({ postData: { contents: cuerpo } })', ctx));
   }) as typeof fetch;
   return Object.assign(g, {
+    programa: (f: Frecuencia[], t: Totales[] = [], probar = false) => programarReportes({ direccion: DIRECCION, clave: props.get('CLAVE') ?? '' }, f, t, probar, pedir),
     corre: (f: string) => vm.runInContext(`${f}()`, ctx),
     recoge: (cursor: string | null, desde: string | null = null, clave = props.get('CLAVE') ?? '', direccion = DIRECCION) => recoger({ direccion, clave }, cursor, desde, pedir),
   });
@@ -218,10 +232,10 @@ test('recoger: fallos de Google', async () => {
 });
 
 test('lo que corre en el teléfono no usa nada de Node', () => {
-  for (const f of ['aviso', 'recoger', 'lector', 'texto', 'conciliar']) {
+  for (const f of ['aviso', 'recoger', 'reportes', 'lector', 'texto', 'conciliar']) {
     const s = readFileSync(new URL(`../src/${f}.ts`, import.meta.url), 'utf8');
     assert.doesNotMatch(s, /\bBuffer\b|\bcrypto\b|TextDecoder|node:|postal|AbortSignal\.timeout|new URL/, f);
-    for (const m of s.matchAll(/^import (?!type).*from '\.\/(\w+)\.ts'/gm)) assert.ok(['lector', 'texto'].includes(m[1]), `${f} importa ${m[1]}`);
+    for (const m of s.matchAll(/^import (?!type).*from '\.\/(\w+)\.ts'/gm)) assert.ok(['lector', 'texto', 'recoger'].includes(m[1]), `${f} importa ${m[1]}`);
   }
 });
 
@@ -234,4 +248,92 @@ test('preparar: cuenta, muestra la clave y excluye los códigos', () => {
   assert.equal(g.props.get('CLAVE'), clave);
   for (const de of Object.keys(REMITENTES)) assert.ok(g.consultas[0].includes(de), de);
   for (const s of ['código de seguridad', 'Ingreso con éxito', 'Inicio Sesión']) assert.ok(g.consultas[0].includes(`-subject:"${s}"`), s);
+});
+
+const totales = (frecuencia: Frecuencia, desde: string, hasta: string, mas: Partial<Totales> = {}): Totales => ({
+  frecuencia, desde, hasta, gasto: 123456, gastoAnterior: 100000, tarjetas: 90000, efectivo: 2500, entreCuentas: 7000, pagosTarjeta: 8000, entradas: 200000, porRevisar: 2,
+  comercios: [{ nombre: 'TIENDA & CIA', centavos: 40000 }], ...mas });
+function abrirReporte(m: { labelIds: string[]; raw: string }) {
+  assert.deepEqual([...m.labelIds], ['INBOX', 'UNREAD']);
+  const [cab, cuerpo] = Buffer.from(m.raw, 'base64url').toString().split('\r\n\r\n');
+  return { cab, asunto: Buffer.from(cab.match(/Subject: =\?UTF-8\?B\?(.*)\?=/)![1], 'base64').toString(), html: Buffer.from(cuerpo, 'base64').toString() };
+}
+/** Hace pasar los días, con el reloj de cada mañana. */
+function pasar(g: ReturnType<typeof google>, hasta: string) {
+  while (g.hoy < hasta) {
+    g.hoy = new Date(Date.parse(g.hoy) + 86400_000).toISOString().slice(0, 10);
+    if (g.relojes.includes('dejarReportes')) g.corre('dejarReportes');
+  }
+}
+
+test('reportes: cada frecuencia llega una vez, cuando cierra su período', async () => {
+  const g = google([]);
+  g.corre('preparar');
+  await g.programa(['semanal', 'mensual', 'trimestral', 'anual'], [
+    totales('semanal', '2026-12-21', '2026-12-27'), totales('mensual', '2026-12-01', '2026-12-31'),
+    totales('trimestral', '2026-10-01', '2026-12-31'), totales('anual', '2026-01-01', '2026-12-31')]);
+  assert.deepEqual(g.relojes, ['dejarReportes']);
+  g.corre('dejarReportes');
+  assert.equal(g.buzon.length, 0, 'nada antes de cerrar');
+  pasar(g, '2026-12-28');
+  assert.deepEqual(g.buzon.map((m) => abrirReporte(m).asunto), ['Mis gastos, semana del 21 de diciembre al 27 de diciembre']);
+  pasar(g, '2027-01-03');
+  assert.deepEqual(g.buzon.slice(1).map((m) => abrirReporte(m).asunto), ['Mis gastos, diciembre de 2026', 'Mis gastos, octubre a diciembre de 2026', 'Mis gastos, año 2026']);
+  assert.deepEqual([...g.props.keys()].filter((k) => k.startsWith('REPORTE_')), [], 'lo entregado no se queda guardado');
+  const { cab, html } = abrirReporte(g.buzon[1]);
+  assert.match(cab, /^From: Mis gastos <ana@example\.com>\r\nTo: ana@example\.com\r\n/);
+  for (const s of ['$1.234,56', '$234,56 más que en el período anterior', 'Incluye datos hasta el 27 de diciembre', 'TIENDA &amp; CIA', 'Hay 2 movimientos por revisar']) assert.ok(html.includes(s), s);
+});
+
+test('reportes: usa los últimos totales, avisa si no hay y recupera un día perdido', async () => {
+  const g = google([]);
+  g.corre('preparar');
+  await g.programa(['semanal'], [totales('semanal', '2026-12-21', '2026-12-27')]);
+  g.hoy = '2026-12-28';
+  await g.programa(['semanal'], [totales('semanal', '2026-12-28', '2027-01-03'), totales('semanal', '2026-12-21', '2026-12-27', { gasto: 500, gastoAnterior: null, porRevisar: 0 })]);
+  g.hoy = '2026-12-30'; // el reloj falló dos mañanas
+  g.corre('dejarReportes');
+  const { html } = abrirReporte(g.buzon[0]);
+  assert.ok(html.includes('$5,00'));
+  assert.doesNotMatch(html, /Incluye datos hasta|período anterior|por revisar/);
+  g.hoy = '2027-01-11'; // no abrió la app en la semana del 4 al 10
+  g.corre('dejarReportes');
+  assert.equal(g.buzon.length, 2);
+  assert.match(abrirReporte(g.buzon[1]).html, /No abriste la app/);
+});
+
+test('reportes: la prueba llega enseguida y apagarlos borra todo', async () => {
+  const g = google([]);
+  g.corre('preparar');
+  await g.programa(['mensual'], [totales('mensual', '2026-12-01', '2026-12-31')], true);
+  assert.equal(abrirReporte(g.buzon[0]).asunto, 'Prueba: Mis gastos, diciembre de 2026');
+  await g.programa([]);
+  assert.deepEqual([g.relojes, [...g.props.keys()]], [[], ['CLAVE']]);
+});
+
+test('reportes: sin clave no hacen nada, y no sirven para dejar un mensaje cualquiera', async () => {
+  const g = google([]);
+  await assert.rejects(g.programa(['mensual'], [totales('mensual', '2026-12-01', '2026-12-31')], true), falla('clave'));
+  g.corre('preparar');
+  const t = totales('mensual', '2026-12-01', '2026-12-31', { comercios: [{ nombre: '<a href="https://falso.ec/x">Entra aquí</a>', centavos: 1 }] });
+  await g.programa(['mensual'], [t], true);
+  assert.doesNotMatch(abrirReporte(g.buzon[0]).html, /<a|https?:|falso\.ec\//);
+  for (const malo of [{ desde: 'Hola' }, { gasto: '<b>1</b>' as unknown as number }, { frecuencia: 'diaria' as Frecuencia }])
+    await assert.rejects(g.programa(['mensual'], [{ ...t, ...malo }], true), falla('google'));
+  assert.equal(g.buzon.length, 1);
+});
+
+test('reportes: un programa sin actualizar se reconoce sin leer el correo', async () => {
+  const viejo = (async (_: string, o: RequestInit) => {
+    const p = JSON.parse(String(o.body));
+    assert.throws(() => JSON.parse(p.cursor));
+    return new Response('{"error":"programa"}');
+  }) as typeof fetch;
+  await assert.rejects(programarReportes({ direccion: DIRECCION, clave: 'x' }, ['mensual'], [], false, viejo), falla('version'));
+});
+
+test('el programa solo pide leer, agregar a este buzón y correr con horario', () => {
+  const m = JSON.parse(readFileSync(new URL('../gmail/appsscript.json', import.meta.url), 'utf8'));
+  assert.deepEqual(m.oauthScopes.map((s: string) => s.split('/').pop()), ['gmail.readonly', 'gmail.insert', 'script.scriptapp']);
+  assert.doesNotMatch(readFileSync(new URL('../gmail/Codigo.gs', import.meta.url), 'utf8'), /MailApp|GmailApp|\.send\(|\.trash\(|\.modify\(/);
 });

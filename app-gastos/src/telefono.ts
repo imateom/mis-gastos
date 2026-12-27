@@ -1,4 +1,5 @@
 import { procesarAviso } from '../../lector-avisos/src/aviso';
+import { programarReportes } from '../../lector-avisos/src/reportes';
 import { recoger } from '../../lector-avisos/src/recoger';
 import { Cajon, abrir, abrirCon, crearLlave, desenvolver, envolver, leerCopia, sellar, type Llave, type Sellado } from '../nucleo/boveda';
 import { hoyEcuador } from '../nucleo/fechas';
@@ -22,7 +23,8 @@ function poner(datos: Datos, llave: Llave | null) {
   const s: NonNullable<typeof actual> = {
     llave,
     motor: new Motor(datos, async (d) => { if (s.llave) await cajon.guardar(await sellar(d, s.llave)); },
-      DEMO ? async (_f, c) => ({ cursor: c ?? '', faltan: false }) : deGmail),
+      DEMO ? async (_f, c) => ({ cursor: c ?? '', faltan: false }) : deGmail,
+      DEMO ? undefined : programarReportes),
   };
   actual = s;
 }
@@ -111,6 +113,8 @@ export async function quitarCara() {
 }
 
 export async function borrarTodo() {
+  // Sin esto el programa de Gmail seguiría mandando el último reporte. Si no hay internet, se borra igual.
+  if (actual?.motor.yo().correo.length) await Promise.race([actual.motor.elegirCorreo([]).catch(() => {}), new Promise((si) => setTimeout(si, 8000))]);
   if (actual) cerrando = actual.motor.cerrar();
   await cerrando;
   if (!DEMO) { await cajon.borrar(); await borrarSecreto(); }

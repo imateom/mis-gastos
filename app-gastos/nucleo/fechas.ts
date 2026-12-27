@@ -1,5 +1,5 @@
 /** Fechas como texto AAAA-MM-DD, siempre en hora de Ecuador (UTC-5, sin cambio de horario). */
-export type Periodo = 'dia' | 'mes' | 'trimestre' | 'anio' | 'rango';
+export type Periodo = 'dia' | 'semana' | 'mes' | 'trimestre' | 'anio' | 'rango';
 export interface Tramo { desde: string; hasta: string }
 
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -26,6 +26,7 @@ const meses = (anio: number, mes0: number, n: number): Tramo => ({ desde: primer
 export function tramo(p: Exclude<Periodo, 'rango'>, f: string): Tramo {
   const [a, m] = partes(f);
   if (p === 'dia') return { desde: f, hasta: f };
+  if (p === 'semana') { const lunes = sumarDias(f, -((diaSemana(f) + 6) % 7)); return { desde: lunes, hasta: sumarDias(lunes, 6) }; }
   if (p === 'mes') return meses(a, m - 1, 1);
   if (p === 'trimestre') return meses(a, Math.floor((m - 1) / 3) * 3, 3);
   return meses(a, 0, 12);
@@ -48,6 +49,7 @@ export function anterior(p: Periodo, t: Tramo, hoy: string): Tramo {
   return { desde: a.desde, hasta: corte < a.hasta ? corte : a.hasta };
 }
 
+export const mayusculaInicial = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function nombreDia(f: string): string {
   const [, m, d] = partes(f);
   return `${DIAS[diaSemana(f)]} ${d} de ${MESES[m - 1]}`;

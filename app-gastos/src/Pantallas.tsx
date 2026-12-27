@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { diasEntre, hoyEcuador, nombreDia, nombreTramo, sumarDias, tramo, vecino, type Periodo, type Tramo } from '../nucleo/fechas';
+import { libroDeMovimientos, libroDeReporte, type Libro } from '../nucleo/excel';
 import type { Vista } from '../nucleo/tipos';
 import { Anotar } from './Anotar';
 import { Calendario } from './Calendario';
+import { Exportar } from './Exportar';
 import { Detalle } from './Detalle';
 import { Barras, Resumen, Sumas, compara } from './graficos';
 import { motor } from './telefono';
@@ -75,7 +77,7 @@ const plano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 
 export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
   const c = useTema(), hoy = hoyEcuador();
-  const [t, ponT] = useState(tramo('mes', hoy)), [filtro, filtrar] = useState<Filtro>(filtroInicial), [buscado, buscar] = useState(''), [anotando, anotar] = useState(false);
+  const [t, ponT] = useState(tramo('mes', hoy)), [filtro, filtrar] = useState<Filtro>(filtroInicial), [buscado, buscar] = useState(''), [anotando, anotar] = useState(false), [libro, exportar] = useState<Libro | null>(null);
   const [abierto, abrir] = useState<Vista | null>(null);
   const visibles = motor().movimientos(t).filter((m) => PASA[filtro](m) && plano(`${m.titulo} ${m.detalle ?? ''} ${m.medio}`).includes(plano(buscado.trim())));
   const dias = new Map<string, Vista[]>();
@@ -89,6 +91,7 @@ export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
         <Boton segundo onPress={() => anotar(true)}>Anotar gasto en efectivo</Boton>
         <Campo rotulo="Buscar" value={buscado} onChangeText={buscar} placeholder="Comercio, cuenta o detalle" autoCorrect={false} />
         <Opciones lista={FILTROS} valor={filtro} onCambio={filtrar} />
+        {visibles.length ? <Pressable accessibilityRole="button" onPress={() => exportar(libroDeMovimientos(t, visibles))} style={{ minHeight: 44, justifyContent: 'center' }}><Texto fuerte color={c.marca}>Pasar esta lista a Excel</Texto></Pressable> : null}
       </View>
       {!visibles.length ? <Texto suave>No hay movimientos con estos filtros.</Texto> : null}
       <View style={{ gap: 24 }}>
@@ -103,17 +106,18 @@ export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
         ))}
       </View>
       <Anotar abierta={anotando} onCerrar={() => anotar(false)} />
+      <Exportar libro={libro} onCerrar={() => exportar(null)} />
       <Detalle m={abierto} onCerrar={() => abrir(null)} />
     </Pantalla>
   );
 }
 
-const PERIODOS = [['dia', 'Día'], ['mes', 'Mes'], ['trimestre', 'Trimestre'], ['anio', 'Año'], ['rango', 'Fechas']] as const;
+const PERIODOS = [['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['trimestre', 'Trimestre'], ['anio', 'Año'], ['rango', 'Fechas']] as const;
 
 export function Reportes() {
   const c = useTema(), hoy = hoyEcuador();
   const [p, ponP] = useState<Periodo>('mes'), [t, ponT] = useState<Tramo>(tramo('mes', hoy));
-  const [rango, ponRango] = useState<Tramo>({ desde: sumarDias(hoy, -13), hasta: hoy }), [calendario, verCalendario] = useState(false);
+  const [rango, ponRango] = useState<Tramo>({ desde: sumarDias(hoy, -13), hasta: hoy }), [calendario, verCalendario] = useState(false), [libro, exportar] = useState<Libro | null>(null);
   const [abierto, abrir] = useState<Vista | null>(null);
   const cambia = (x: Periodo) => {
     if (x === 'rango') { ponT(rango); verCalendario(true); } else ponT(tramo(x, t.hasta < hoy ? t.hasta : hoy));
@@ -144,7 +148,9 @@ export function Reportes() {
         {r.barras.length ? <Seccion titulo={r.barras.some((b) => b.desde !== b.hasta) ? 'Gasto por mes' : 'Gasto por día'}><Barras barras={r.barras} hoy={hoy} /></Seccion> : null}
         {r.porComercio.length ? <Seccion titulo="En qué se fue"><Sumas lista={r.porComercio} /></Seccion> : null}
         {r.porTarjeta.length ? <Seccion titulo="Por tarjeta"><Sumas lista={r.porTarjeta} unidad="consumo" /></Seccion> : null}
+        <Boton segundo onPress={() => exportar(libroDeReporte(p, t, r, motor().movimientos(t)))}>Pasar este reporte a Excel</Boton>
         {p === 'dia' && l.length ? <Seccion titulo="Movimientos del día"><View>{l.map((m) => <Movimiento key={m.id} m={m} onPress={() => abrir(m)} />)}</View></Seccion> : null}
+      <Exportar libro={libro} onCerrar={() => exportar(null)} />
       <Calendario abierto={calendario} valor={rango} hoy={hoy} onCerrar={() => verCalendario(false)} onElegir={(x) => { ponRango(x); ponT(x); verCalendario(false); }} />
       <Detalle m={abierto} onCerrar={() => abrir(null)} />
     </Pantalla>
