@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { nombreCara } from './cara';
 import { elegirArchivo, esIphone, instalada } from './navegador';
 import { Aviso, Boton, Campo, Pantalla, Texto } from './piezas';
 import { DEMO, borrarTodo, entrada } from './telefono';
@@ -10,11 +11,11 @@ type Modo = 'entrar' | 'crear' | 'restaurar' | 'instalar' | 'olvido';
 export function Entrar({ onEntrar }: { onEntrar: () => void }) {
   const c = useTema();
   const [modo, ponModo] = useState<Modo | null>(null), [ocupado, ocupar] = useState(false), [error, ponError] = useState<string | null>(null);
-  const [clave, ponClave] = useState(DEMO ? 'demostracion' : ''), [otra, ponOtra] = useState(''), [nombre, ponNombre] = useState(''), [archivo, ponArchivo] = useState('');
+  const [clave, ponClave] = useState(DEMO ? 'demostracion' : ''), [otra, ponOtra] = useState(''), [nombre, ponNombre] = useState(''), [archivo, ponArchivo] = useState(''), [cara, ponCara] = useState(false);
   useEffect(() => {
     // En iPhone, Safari y la app de la pantalla de inicio guardan por separado: hay que empezar desde el ícono.
     if (!DEMO && esIphone() && !instalada()) { ponModo('instalar'); return; }
-    entrada.hayDatos().then((hay) => ponModo(hay ? 'entrar' : 'crear'), (e: Error) => { ponError(e.message); ponModo('crear'); });
+    entrada.hayDatos().then(async (hay) => { ponCara(hay && (await entrada.conCara().catch(() => false))); ponModo(hay ? 'entrar' : 'crear'); }, (e: Error) => { ponError(e.message); ponModo('crear'); });
   }, []);
   const hacer = async (f: () => Promise<void>) => {
     ocupar(true); ponError(null);
@@ -47,12 +48,16 @@ export function Entrar({ onEntrar }: { onEntrar: () => void }) {
         }}>Borrar y empezar de nuevo</Boton>
         <Boton segundo onPress={() => { ponOtra(''); ponError(null); ponModo('entrar'); }}>Volver</Boton>
       </View> : modo ? <View style={{ gap: 18 }}>
+        {modo === 'entrar' && cara ? <>
+          <Boton ocupado={ocupado} onPress={() => hacer(entrada.entrarConCara)}>{`Entrar con ${nombreCara()}`}</Boton>
+          <Texto suave style={{ textAlign: 'center' }}>o con tu contraseña</Texto>
+        </> : null}
         {modo === 'crear' ? <Campo rotulo="Nombre completo" value={nombre} onChangeText={ponNombre} autoComplete="name" ayuda="Como aparece en los avisos de tu banco. Sirve para reconocer tus propias cuentas." /> : null}
         <Campo rotulo="Contraseña" value={clave} onChangeText={ponClave} secureTextEntry autoCapitalize="none" autoComplete={modo === 'crear' ? 'new-password' : 'current-password'} onSubmitEditing={modo === 'crear' ? undefined : enviar}
           ayuda={modo === 'crear' ? 'Al menos 8 caracteres. No uses la de tus bancos. Si la olvidas, nadie puede recuperarla.' : modo === 'restaurar' ? 'La que tenías cuando hiciste la copia.' : undefined} />
         {modo === 'crear' ? <Campo rotulo="Repite la contraseña" value={otra} onChangeText={ponOtra} secureTextEntry autoCapitalize="none" autoComplete="new-password" /> : null}
         {error ? <Aviso error>{error}</Aviso> : null}
-        <Boton onPress={enviar} ocupado={ocupado}>{modo === 'entrar' ? 'Entrar' : modo === 'crear' ? 'Empezar' : 'Recuperar mi copia'}</Boton>
+        <Boton segundo={modo === 'entrar' && cara} onPress={enviar} ocupado={ocupado}>{modo === 'entrar' ? 'Entrar' : modo === 'crear' ? 'Empezar' : 'Recuperar mi copia'}</Boton>
         {modo === 'crear' ? <Boton segundo onPress={async () => { const t = await elegirArchivo(); if (t) { ponArchivo(t); ponError(null); ponModo('restaurar'); } }}>Tengo una copia</Boton> : null}
         {modo === 'entrar' && !DEMO ? <Boton segundo onPress={() => { ponError(null); ponModo('olvido'); }}>Olvidé mi contraseña</Boton> : null}
         {modo === 'restaurar' ? <Boton segundo onPress={() => { ponError(null); ponModo('crear'); }}>Volver</Boton> : null}

@@ -1,7 +1,8 @@
 import { procesarAviso } from '../../lector-avisos/src/aviso';
 import { recoger } from '../../lector-avisos/src/recoger';
-import { Cajon, abrir, crearLlave, leerCopia, sellar, type Llave, type Sellado } from '../nucleo/boveda';
+import { Cajon, abrir, abrirCon, crearLlave, desenvolver, envolver, leerCopia, sellar, type Llave, type Sellado } from '../nucleo/boveda';
 import { hoyEcuador } from '../nucleo/fechas';
+import { borrarSecreto, crearSecreto, pedirSecreto, puedeCara } from './cara';
 import { Motor, PERSONA, datosNuevos, type Datos, type Recoger } from '../nucleo/motor';
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
@@ -61,6 +62,21 @@ export const entrada = {
     await navigator.storage?.persist?.().catch(() => false);
     poner(datos, llave);
   },
+  /** ¿Se puede entrar con Face ID o huella? Un atajo de otra contraseña ya no abre los datos. */
+  async conCara(): Promise<boolean> {
+    if (DEMO) return false;
+    const [a, s] = [await cajon.leerAtajo(), await cajon.leer()];
+    return !!a && !!s && a.sal === s.sal && a.vueltas === s.vueltas && (await puedeCara());
+  },
+  async entrarConCara() {
+    await cerrando;
+    const a = await cajon.leerAtajo(), s = await cajon.leer();
+    if (!a || !s) throw new Error('Entra con tu contraseña.');
+    const secreto = await pedirSecreto(a);
+    let llave: Llave, datos: Datos;
+    try { llave = await desenvolver(a, secreto); datos = await abrirCon(s, llave); } catch { throw new Error('Entra con tu contraseña y vuelve a activar este acceso en Mi cuenta.'); }
+    poner(datos, llave);
+  },
   salir() { if (actual) cerrando = actual.motor.cerrar(); actual = null; },
 };
 
@@ -77,12 +93,27 @@ export async function cambiarContrasena(antes: string, nueva: string) {
     await cajon.guardar(await sellar(d, llave));
     yo.llave = llave;
   });
+  await quitarCara();
+}
+
+export async function activarCara() {
+  const llave = actual?.llave;
+  if (!llave) throw new Error('La demostración no usa Face ID ni huella.');
+  const { secreto, credencial, sal } = await crearSecreto();
+  const a = await envolver(llave, secreto, credencial, sal);
+  // Si mientras tanto cambió la contraseña o se salió, no se guarda un acceso que no abre.
+  if (actual?.llave !== llave) throw new Error('Vuelve a entrar.');
+  await cajon.guardarAtajo(a);
+}
+export async function quitarCara() {
+  await cajon.guardarAtajo(null);
+  await borrarSecreto();
 }
 
 export async function borrarTodo() {
   if (actual) cerrando = actual.motor.cerrar();
   await cerrando;
-  if (!DEMO) await cajon.borrar();
+  if (!DEMO) { await cajon.borrar(); await borrarSecreto(); }
   // Al final: hasta aquí la pantalla abierta todavía lee los datos.
   actual = null;
 }

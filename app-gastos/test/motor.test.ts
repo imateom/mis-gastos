@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as ej from '../../lector-avisos/test/ejemplos.ts';
 import { procesarAviso, type AvisoGmail } from '../../lector-avisos/src/aviso.ts';
-import { Cajon, ClaveIncorrecta, abrir, crearLlave, leerCopia, sellar } from '../nucleo/boveda.ts';
+import { Cajon, ClaveIncorrecta, abrir, abrirCon, crearLlave, desenvolver, envolver, leerCopia, sellar } from '../nucleo/boveda.ts';
 import { datosDeEjemplo } from '../nucleo/ejemplo.ts';
 import { tramo } from '../nucleo/fechas.ts';
 import { Motor, PERSONA, datosNuevos, type Datos, type Recoger } from '../nucleo/motor.ts';
@@ -163,6 +163,22 @@ test('el cajón guarda, borra y no deja que dos ventanas se pisen', async () => 
   await a.guardar(s);
   await a.borrar();
   assert.equal(await new Cajon().leer(), null);
+});
+
+test('el secreto del teléfono abre los datos y se borra con ellos', async () => {
+  const llave = await crearLlave('contrasena-larga', undefined, 1000), s = await sellar(datosNuevos('Ana'), llave);
+  const secreto = crypto.getRandomValues(new Uint8Array(32)), a = await envolver(llave, secreto, 'id', 'sal');
+  const otra = await desenvolver(a, secreto);
+  assert.equal((await abrirCon(s, otra)).nombre, 'Ana');
+  assert.equal((await abrir(await sellar(datosNuevos('Eva'), otra), 'contrasena-larga')).datos.nombre, 'Eva', 'lo guardado así también abre con la contraseña');
+  await assert.rejects(desenvolver(a, crypto.getRandomValues(new Uint8Array(32))));
+  const c = new Cajon();
+  await c.leer();
+  await c.guardar(s);
+  await c.guardarAtajo(a);
+  assert.deepEqual(await c.leerAtajo(), a);
+  await c.borrar();
+  assert.equal(await c.leerAtajo(), null);
 });
 
 test('al salir a mitad de una lectura no se escribe nada más', async () => {

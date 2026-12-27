@@ -1,6 +1,6 @@
 /** Lo que depende del navegador del teléfono. */
 type Capacitor = { isNativePlatform(): boolean; nativePromise<R>(complemento: string, metodo: string, o: unknown): Promise<R> };
-const capacitor = () => (globalThis as { Capacitor?: Capacitor }).Capacitor;
+export const capacitor = () => (globalThis as { Capacitor?: Capacitor }).Capacitor;
 /** Dentro del APK. */
 export const esApk = () => !!capacitor()?.isNativePlatform();
 

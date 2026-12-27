@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { fechaCorta, hoyEcuador, sumarDias } from '../nucleo/fechas';
-import { compartir } from './navegador';
+import { nombreCara, puedeCara } from './cara';
+import { compartir, esApk } from './navegador';
 import { Aviso, Boton, Campo, Hoja, Opciones, Pantalla, Seccion, Texto } from './piezas';
-import { DEMO, borrarTodo, cambiarContrasena, copia, entrada, motor } from './telefono';
+import { DEMO, activarCara, borrarTodo, cambiarContrasena, copia, entrada, motor, quitarCara } from './telefono';
 import { useTema } from './tema';
 
 const DESDE = [['30', '1 mes'], ['90', '3 meses'], ['365', '1 año'], ['1095', '3 años']] as const;
@@ -18,6 +19,10 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
   const [nombre, ponNombre] = useState(yo.nombre), [cuentas, ponCuentas] = useState(yo.cuentasPropias.join(', '));
   const [hace, ponHace] = useState<(typeof DESDE)[number][0]>('90'), [abierta, abrir] = useState<Abierta>(null), [a, ponA] = useState(''), [b, ponB] = useState('');
   const [error, ponError] = useState<string | null>(null), [hecho, ponHecho] = useState<string | null>(null), [ocupado, ocupar] = useState<string | null>(null);
+
+  const [cara, ponCara] = useState<'no' | 'apagada' | 'activa'>('no');
+  const mirarCara = async () => ponCara(DEMO || !(await puedeCara()) ? 'no' : (await entrada.conCara()) ? 'activa' : 'apagada');
+  useEffect(() => { mirarCara().catch(() => {}); }, []);
 
   const hacer = async (que: string, f: () => Promise<string | void>) => {
     ocupar(que); ponError(null); ponHecho(null);
@@ -63,6 +68,10 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
         })}>Guardar una copia</Boton>
       </Seccion>
       <Seccion titulo="Seguridad">
+        {cara === 'apagada' ? <>
+          <Texto suave>{`Con ${nombreCara()} entras sin escribir la contraseña.${esApk() ? '' : ' Quien sepa el código de tu teléfono también podría entrar.'}`}</Texto>
+          <Boton segundo ocupado={ocupado === 'cara'} onPress={() => hacer('cara', async () => { await activarCara(); await mirarCara(); return `Listo: ya puedes entrar con ${nombreCara()}. Guarda bien tu contraseña, la vas a necesitar para abrir tus copias.`; })}>{`Entrar con ${nombreCara()}`}</Boton>
+        </> : cara === 'activa' ? <Boton segundo ocupado={ocupado === 'cara'} onPress={() => hacer('cara', async () => { await quitarCara(); await mirarCara(); return 'Ahora solo se entra con la contraseña.'; })}>{`Dejar de usar ${nombreCara()}`}</Boton> : null}
         <Boton segundo onPress={() => ver('contrasena')}>Cambiar mi contraseña</Boton>
         <Boton segundo onPress={() => { entrada.salir(); onSalir(); }}>Salir</Boton>
         <Boton segundo onPress={() => ver('borrar')}>Borrar mis datos</Boton>
@@ -91,7 +100,7 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
         <Campo rotulo="Contraseña actual" value={a} onChangeText={ponA} secureTextEntry autoComplete="current-password" />
         <Campo rotulo="Contraseña nueva" value={b} onChangeText={ponB} secureTextEntry autoComplete="new-password" ayuda="Al menos 8 caracteres. Las copias que ya hiciste se abren con la anterior." />
         {mal}
-        <Boton ocupado={ocupado === 'contrasena'} onPress={() => hacer('contrasena', async () => { await cambiarContrasena(a, b); abrir(null); return 'Contraseña cambiada.'; })}>Cambiar</Boton>
+        <Boton ocupado={ocupado === 'contrasena'} onPress={() => hacer('contrasena', async () => { const activa = cara === 'activa'; await cambiarContrasena(a, b); abrir(null); await mirarCara(); return activa ? `Contraseña cambiada. Vuelve a activar ${nombreCara()} si quieres seguir usándolo.` : 'Contraseña cambiada.'; })}>Cambiar</Boton>
       </Hoja>
       <Hoja titulo="Borrar mis datos" abierta={abierta === 'borrar'} onCerrar={() => abrir(null)}>
         <Texto>Se borra todo lo que la app guarda en este teléfono, también los gastos en efectivo que anotaste. Los correos de tu Gmail no se tocan.</Texto>
