@@ -35,7 +35,7 @@ function Contenido() {
   const revisar = useCallback(async () => {
     ultima.current = Date.now();
     const m = motor();
-    try { await m.revisar(); ultima.current = Date.now(); ponFalla(null); } catch (e) { ultima.current = 0; ponFalla((e as Error).message); }
+    try { await m.revisar(); void m.actualizarCorreo(); ultima.current = Date.now(); ponFalla(null); } catch (e) { ultima.current = 0; ponFalla((e as Error).message); }
   }, []);
   const salir = () => { ponDentro(false); ponParte('inicio'); ponFalla(null); };
 
