@@ -1,10 +1,11 @@
 name: Prueba en Android simulado
 on: { push: { branches: [prueba-android] } }
+concurrency: { group: android, cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,16 +23,17 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           I="system-images;android-34;google_apis;x86_64"
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager emulator platform-tools "$I" > /dev/null
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n t -k "$I" -d pixel_6
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > /tmp/emu.log 2>&1 &
-          $ANDROID_HOME/platform-tools/adb wait-for-device
-          for i in $(seq 90); do [ "$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
-          PATH=$PATH:$ANDROID_HOME/platform-tools timeout 900 python3 prueba/probar.py
+          timeout 120 $ANDROID_HOME/platform-tools/adb wait-for-device || { cat /tmp/emu.log; exit 1; }
+          for i in $(seq 90); do [ "$(timeout 20 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
+          PATH=$PATH:$ANDROID_HOME/platform-tools timeout 600 python3 prueba/probar.py
       - name: Guardar el resultado
         if: always()
         run: |
-          mkdir -p /tmp/r; tail -30 /tmp/emu.log > /tmp/r/emu.log || true
+          mkdir -p /tmp/r; tail -30 /tmp/emu.log > /tmp/r/emu.log || true; (ls -la $HOME/avd $HOME/.android $HOME/.config/.android; ls -l /dev/kvm) > /tmp/r/ls.txt 2>&1 || true
           git config user.name Claude; git config user.email noreply@anthropic.com
-          git checkout --orphan resultado-android; git rm -rfq --cached .; cp -r /tmp/r r; git add -f r; git commit -qm resultado; git push -f origin resultado-android
+          git checkout --orphan resultado-2; git rm -rfq --cached .; cp -r /tmp/r r; git add -f r; git commit -qm resultado; git push -f origin resultado-2
