@@ -28,6 +28,8 @@ export interface Datos {
   manuales?: Record<string, Manual>;
   /** Cuándo se hizo la última copia de seguridad. */
   respaldado?: string;
+  /** Movimientos que la app cree internos y la persona dijo que sí son gasto: no se pregunta otra vez. */
+  confirmadas?: string[];
   /** Cada cuánto la persona pidió recibir el reporte en su Gmail. */
   correo?: Frecuencia[];
 }
@@ -55,6 +57,7 @@ export class Motor {
   /** Lo último que recibió el programa de Gmail, para no mandar lo mismo cada vez. */
   private mandado = '';
   private fallaCorreo: string | null = null;
+  private dudas: { de: Datos; lista: Vista[] } | null = null;
   private enMarcha: Promise<void> | null = null;
   private fila: Promise<void> = Promise.resolve();
   private cerrado = false;
@@ -143,8 +146,28 @@ export class Motor {
     if (!this.datos.movimientos[id]) throw new Error('Ese movimiento ya no existe.');
     await this.cambiar((d) => {
       const { [id]: _, ...resto } = d.correcciones;
-      return { correcciones: c ? { ...resto, [id]: c } : resto };
+      return { correcciones: c ? { ...resto, [id]: c } : resto, ...(c === 'salida' ? { confirmadas: [...new Set([...(d.confirmadas ?? []), id])] } : {}) };
     });
+  }
+
+  /** Marcados como gasto cuando la app aún no reconocía las cuentas propias, y que ahora entiende como internos. */
+  dudosas(d = this.datos): Vista[] {
+    if (this.dudas?.de === d) return this.dudas.lista;
+    let lista: Vista[] = [];
+    if (Object.values(d.correcciones).includes('salida')) {
+      const si = new Set(d.confirmadas), todos = Object.entries(d.movimientos).map(([id, m]) => ({ ...m, id }));
+      lista = vistas(todos, { nombres: [d.nombre], cuentasPropias: d.cuentasPropias }, new Map(Object.entries(d.correcciones)), { desde: '', hasta: '9' })
+        .filter((v) => v.corregido && v.flujo === 'salida' && v.leido === 'interno' && !si.has(v.id));
+    }
+    this.dudas = { de: d, lista };
+    return lista;
+  }
+  /** `internas`: se quita la marca de gasto. Si no, se conserva y no se vuelve a preguntar. */
+  async resolverDudosas(ids: string[], internas: boolean): Promise<void> {
+    const elegidas = new Set(ids);
+    await this.cambiar((d) => (internas
+      ? { correcciones: Object.fromEntries(Object.entries(d.correcciones).filter(([id]) => !elegidas.has(id))) }
+      : { confirmadas: [...new Set([...(d.confirmadas ?? []), ...ids])] }));
   }
 
   /** Guarda un gasto en efectivo. Con `id` cambia uno ya anotado. */

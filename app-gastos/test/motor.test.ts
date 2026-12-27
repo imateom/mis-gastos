@@ -113,6 +113,33 @@ test('un lector mejorado corrige lo guardado una sola vez y conserva las correcc
   assert.deepEqual(m.yo().sinLeer, []);
 });
 
+test('lo marcado como gasto que ahora se entiende como interno se pregunta una sola vez', async () => {
+  const g = gmail([ej.jaPagos, ej.jepFaster, compra, ej.picTarjeta].map((x) => aviso(x)));
+  let d = { ...datosNuevos('Otra Persona') };
+  const m = new Motor(d, async (x) => { d = x as typeof d; }, g.recoger);
+  await m.conectar(FUENTE);
+  await m.revisar();
+  // Con el nombre sin reconocer, la persona marcó la transferencia como gasto. Luego la app la reconoce.
+  const v = m.movimientos(TRIMESTRE).find((x) => x.tipo === 'transferencia')!;
+  assert.equal(v.leido, 'revisar');
+  const conMarca = { ...structuredClone(d), nombre: ej.YO, correcciones: { [v.id]: 'salida' as const } };
+  const nuevo = () => new Motor(structuredClone(conMarca), async () => {}, nada);
+
+  const a = nuevo(), antes = a.reporte('trimestre', TRIMESTRE, HOY).gasto;
+  assert.deepEqual(a.dudosas().map((x) => x.id), [v.id]);
+  await a.resolverDudosas([v.id], true);
+  assert.equal(a.reporte('trimestre', TRIMESTRE, HOY).gasto, antes - v.centavos);
+  assert.equal(a.dudosas().length, 0);
+
+  const b = nuevo();
+  await b.resolverDudosas([v.id], false);
+  assert.deepEqual([b.dudosas().length, b.reporte('trimestre', TRIMESTRE, HOY).gasto], [0, antes], 'si dice que sí es gasto, se respeta');
+
+  const c = nuevo();
+  await c.corregir(v.id, 'salida');
+  assert.equal(c.dudosas().length, 0, 'lo que marca ahora ya es una decisión informada');
+});
+
 test('si dos avisos resultan ser el mismo, se conserva el que la persona corrigió', () => {
   const d = datosDeEjemplo(HOY), [id, mov] = Object.entries(d.movimientos).find(([, x]) => x.tipo === 'compra' && x.fecha >= TRIMESTRE.desde)!;
   d.movimientos = { a: { ...mov, referencia: '77' }, [id]: { ...mov, referencia: '77' } };

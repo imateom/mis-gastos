@@ -48,7 +48,7 @@ export function vistas(movs: Guardado[], persona: Persona, correcciones: Map<str
       return {
         id: corregido?.id ?? m.id, fecha: m.fecha, hora: m.hora, titulo,
         detalle: concepto ?? (lugar && frase(lugar)) ?? (titulo === TIPO[m.tipo] ? null : TIPO[m.tipo]),
-        medio: medio(m), entidad: m.entidad, tipo: m.tipo, flujo,
+        medio: medio(m), entidad: m.entidad, tipo: m.tipo, flujo, leido: g.flujo,
         centavos: m.centavos, costoCentavos: costo, gastoCentavos: gasto, anotado: 0, corregido: !!corregido, avisos: todos.length,
       };
     })
@@ -59,7 +59,7 @@ export function vistas(movs: Guardado[], persona: Persona, correcciones: Map<str
 export function conEfectivo(l: Vista[], retiros: Vista[], manuales: Record<string, Manual>, t: Tramo): Vista[] {
   const usado = repartir(retiros.filter((r) => r.tipo === 'retiro' && r.flujo === 'salida'), Object.values(manuales));
   const propios = Object.entries(manuales).filter(([, g]) => g.fecha >= t.desde && g.fecha <= t.hasta).map(([id, g]): Vista => ({
-    id, fecha: g.fecha, hora: null, titulo: g.que, detalle: null, medio: 'Efectivo', entidad: 'efectivo', tipo: 'efectivo', flujo: 'salida',
+    id, fecha: g.fecha, hora: null, titulo: g.que, detalle: null, medio: 'Efectivo', entidad: 'efectivo', tipo: 'efectivo', flujo: 'salida', leido: 'salida',
     centavos: g.centavos, costoCentavos: 0, gastoCentavos: g.centavos, anotado: 0, corregido: false, avisos: 0,
   }));
   return [...l.map((v) => { const n = usado.get(v.id); return n ? { ...v, anotado: n, gastoCentavos: v.gastoCentavos - n } : v; }), ...propios].sort(reciente);

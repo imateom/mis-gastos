@@ -123,7 +123,7 @@ export function conciliar<T extends Movimiento>(entrada: T[], persona: Persona):
       g.flujo = sale && entra ? 'interno' : sale ? 'salida' : entra ? 'entrada' : 'revisar';
     } else if (m.tipo === 'pago_tarjeta') {
       const n = m.destino?.nombre;
-      g.flujo = g.respaldos.length || (n && persona.nombres.some((c) => nombreAbreviado(n, c))) ? 'interno' : 'salida';
+      g.flujo = g.respaldos.length || (n && persona.nombres.some((c) => nombreAbreviado(n, c) || nombreAbreviado(c, n))) ? 'interno' : 'salida';
     } else if (m.tipo === 'pago_tarjeta_recibido') g.flujo = 'interno';
     else if (m.tipo === 'corresponsal_recibido') g.flujo = 'entrada';
     g.gastoCentavos = g.flujo === 'salida' ? m.centavos + costo : g.flujo === 'interno' ? costo : 0;

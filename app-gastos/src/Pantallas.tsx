@@ -6,6 +6,7 @@ import type { Vista } from '../nucleo/tipos';
 import { Anotar } from './Anotar';
 import { Calendario } from './Calendario';
 import { Exportar } from './Exportar';
+import { Dudosas } from './Dudosas';
 import { Detalle } from './Detalle';
 import { Barras, Resumen, Sumas, compara } from './graficos';
 import { motor } from './telefono';
@@ -21,7 +22,7 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
   const c = useTema(), hoy = hoyEcuador(), mes = tramo('mes', hoy);
   const r = motor().reporte('mes', mes, hoy), l = motor().movimientos(mes);
   const [abierto, abrir] = useState<Vista | null>(null);
-  const { gmail: { leidos }, sinCopia } = motor().yo(), [anotando, anotar] = useState(false);
+  const { gmail: { leidos }, sinCopia } = motor().yo(), [anotando, anotar] = useState(false), dudosas = motor().dudosas(), [viendo, ver] = useState(false);
   const gastoHoy = l.filter((m) => m.fecha === hoy).reduce((a, m) => a + m.gastoCentavos, 0);
   return (
     <Pantalla cabecera={<>
@@ -37,6 +38,7 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
         {falla ? <Aviso error>{falla}</Aviso> : null}
         {conectado ? null : <Aviso onPress={() => ir('cuenta')}>Conecta tu Gmail para que lleguen tus movimientos.</Aviso>}
         {r.porRevisar ? <Aviso onPress={() => ir('movimientos', 'revisar')}>{r.porRevisar === 1 ? 'Hay 1 movimiento que no sé si es gasto. Tócalo para decirme.' : `Hay ${r.porRevisar} movimientos que no sé si son gasto. Tócalos para decirme.`}</Aviso> : null}
+        {dudosas.length ? <Aviso onPress={() => ver(true)}>{dudosas.length === 1 ? 'Hay 1 movimiento marcado como gasto que parece ser entre tus cuentas. Tócalo para revisarlo.' : `Hay ${dudosas.length} movimientos marcados como gasto que parecen ser entre tus cuentas. Tócalo para revisarlos.`}</Aviso> : null}
         {sinCopia >= 10 ? <Aviso onPress={() => ir('cuenta')}>{`Tienes ${sinCopia} gastos anotados sin copia de seguridad. Tócalo para guardarla.`}</Aviso> : null}
         <Seccion titulo="Día a día"><Barras barras={r.barras} hoy={hoy} /></Seccion>
         <Seccion titulo="Consumos de mis tarjetas">
@@ -52,6 +54,7 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
           ) : <Texto suave>Tus movimientos aparecerán aquí cuando lleguen los avisos de tus bancos o anotes un gasto.</Texto>}
         </Seccion>
       <Anotar abierta={anotando} onCerrar={() => anotar(false)} />
+      <Dudosas abierta={viendo} lista={dudosas} onCerrar={() => ver(false)} />
       <Detalle m={abierto} onCerrar={() => abrir(null)} />
     </Pantalla>
   );

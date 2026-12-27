@@ -181,3 +181,9 @@ test('avisos que repiten o anuncian un movimiento, y los informativos, no van a 
     assert.equal(leer({ de: x.jepProcesada.de, asunto, texto: 'Estimado(a)' }).clase, 'ignorado', asunto);
   assert.equal(leer({ de: x.jepProcesada.de, asunto: 'OLVIDO DE CONTRASEÑA', texto: 'Estimado(a)' }).clase, 'secreto');
 });
+
+test('pagar la propia tarjeta no es gasto aunque en la app el nombre esté corto', () => {
+  const m = mov(x.picTarjeta), pago = { ...m, destino: { ...m.destino!, nombre: 'ANA MARIA PEREZ LOPEZ' } };
+  assert.equal(conciliar([pago], { nombres: ['Ana Pérez'] })[0].flujo, 'interno');
+  assert.equal(conciliar([pago], { nombres: ['Luis Ruiz'] })[0].flujo, 'salida');
+});

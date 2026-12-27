@@ -18,6 +18,8 @@ export interface Vista {
   /** 'efectivo' es un gasto que la persona anotó a mano. */
   tipo: Tipo | 'efectivo';
   flujo: Flujo;
+  /** Lo que la app entendió sola, sin la corrección de la persona. */
+  leido: Flujo;
   centavos: number;
   costoCentavos: number;
   /** Lo único que se suma en los reportes de gasto. */
