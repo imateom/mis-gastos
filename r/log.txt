@@ -1,0 +1,31 @@
+registro 0                Re-enter your PIN Enter your device PIN to continue     
+registro 6            Fingerprint added Now you can use your fingerprint to unlock your phone or verify it’s you, like when you sign in to apps or approve a purchase      
+huellas: {"service":"FingerprintProvider\/default","prints":[{"id":0,"count":1,"accept":0,"reject":0,"acquire":0,"lockout":0,"permanentLockout":0,"acceptCrypto":0,"rejectCrypto":0,"acquireCrypto":0}]} 
+Performing Streamed Install
+Success
+abre: True
+campo 0 intento 0 [('Ana Perez', 'true', '[49,752][1031,889]'), ('', 'false', '[49,1120][1031,1256]'), ('', 'false', '[49,1487][1031,1520]')]
+campo 1 intento 0 [('Ana Perez', 'false', '[49,752][1031,889]'), ('•••••••••••••', 'true', '[49,1120][1031,1256]'), ('', 'false', '[49,1487][1031,1520]')]
+campo 2 intento 0 [('Ana Perez', 'false', '[49,212][1031,348]'), ('•••••••••••••', 'false', '[49,579][1031,716]'), ('•••••••••••••', 'true', '[49,947][1031,1083]')]
+crea cuenta: True
+campo 0 intento 0 [('1,50', 'true', '[49,655][1031,792]'), ('', 'false', '[49,899][1031,1033]')]
+campo 1 intento 0 [('1,50', 'false', '[49,561][1031,695]'), ('pan', 'true', '[49,802][1031,936]')]
+anota: True
+atras vuelve a Inicio: True
+activa huella: True
+ofrece huella: True
+dedo ajeno no entra: True
+entra con huella: True
+datos siguen: True
+compartir copia: True
+compartir excel: topResumedActivity=ActivityRecord{f28433d u0 com.android.intentresolver/.ChooserActivity t10}
+      state=RESUMED delayedResume=false finishing=false
+  Resumed activities in task display areas (from t ['Sharing 1 file', 'mis-gastos-diciembre-2026.xlsx', 'No recommended people to share with', 'Nearby Share', 'Drive', 'Messages', 'Bluetooth', 'Gmail']
+FIN
+12-27 19:00:37.664  7500  7500 D AndroidRuntime: Shutting down VM
+12-27 19:00:46.365  7547  7547 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 19:00:46.380  7547  7547 I AndroidRuntime: Using default boot image
+12-27 19:00:46.382  7547  7547 I AndroidRuntime: Leaving lock profiling enabled
+12-27 19:00:46.614  7547  7547 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-27 19:00:46.685  7547  7547 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 19:00:47.810  7547  7547 D AndroidRuntime: Shutting down VM
