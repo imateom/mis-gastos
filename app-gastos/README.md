@@ -32,6 +32,7 @@ El APK necesita Node 24, Java 21, el SDK de Android (`ANDROID_HOME`) y la firma 
 ## Decisiones
 
 - Los datos se cifran con AES-GCM y una llave sacada de la contraseña (PBKDF2, 600.000 vueltas). Si se olvida, no hay forma de recuperarla: hay que borrar los datos y volver a leer Gmail.
+- Face ID o huella (`src/cara.ts`): el teléfono entrega un secreto solo tras reconocer a la persona, y con él se descifra la llave de los datos. En la web es una llave de acceso con la extensión PRF (iOS 18 o mayor); en el APK, una llave del almacén de Android que se anula si se registra otra huella (`Huella.java`). La contraseña siempre sirve, y es la que abre las copias.
 - La copia de seguridad es el mismo archivo cifrado. Sin copia, los movimientos se vuelven a leer desde Gmail, pero se pierden las correcciones y los gastos anotados a mano. La app avisa cuando hay anotados sin copia.
 - Un retiro del cajero cuenta como gasto. Cada gasto en efectivo que se anota se descuenta del retiro más reciente de los últimos 31 días (`nucleo/efectivo.ts`): el gasto pasa al día en que se hizo y no se suma dos veces.
 - La página solo puede hablar con Google Apps Script (política CSP en `armar.mjs`).
