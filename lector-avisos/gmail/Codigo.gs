@@ -188,9 +188,11 @@ function responder_(datos) {
 }
 
 // ---------- Reportes por correo ----------
-// La app manda solo totales. Aquí se guarda el último de cada período y, cuando el período cierra, se deja en este buzón.
+// La app manda los totales y la lista de gastos. Aquí se guarda lo último de cada período y, cuando cierra, se deja en este buzón.
 
 var FRECUENCIAS = { semanal: 'semana', mensual: 'mes', trimestral: 'trimestre', anual: 'año' };
+var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+var MAXIMO_GASTOS = 200;
 var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 /** Recibe {frecuencias, reportes, probar}. Sin frecuencias, apaga los reportes y borra lo guardado. */
@@ -205,7 +207,7 @@ function programar_(pedido) {
     else if (!props.getProperty('ENVIADO_' + f)) props.setProperty('ENVIADO_' + f, cerrado_(f, hoy_()).desde);
   });
   reportes.forEach(function (r) {
-    if (elegidas.indexOf(r.frecuencia) >= 0) props.setProperty('REPORTE_' + r.frecuencia + '_' + r.desde, JSON.stringify(r));
+    if (elegidas.indexOf(r.frecuencia) >= 0) guardar_(props, r);
   });
 
   var relojes = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'dejarReportes'; });
@@ -222,18 +224,31 @@ function dejarReportes() {
   Object.keys(FRECUENCIAS).forEach(function (f) {
     var enviado = props.getProperty('ENVIADO_' + f), t = cerrado_(f, hoy_());
     if (!enviado || enviado >= t.desde) return;
-    var r = props.getProperty('REPORTE_' + f + '_' + t.desde);
-    dejar_(r ? JSON.parse(r) : { frecuencia: f, desde: t.desde, hasta: t.hasta, vacio: true }, false);
+    dejar_(guardado_(props, f, t.desde) || { frecuencia: f, desde: t.desde, hasta: t.hasta, vacio: true }, false);
     props.setProperty('ENVIADO_' + f, t.desde);
     olvidar_(props, f, t.desde);
   });
 }
 
-/** Borra los totales guardados hasta esa fecha; con null, todo lo de esa frecuencia. */
+/** Google admite 9 KB por dato, así que un reporte largo se guarda en partes. */
+function guardar_(props, r) {
+  var clave = 'REPORTE_' + r.frecuencia + '_' + r.desde, partes = JSON.stringify(r).match(/[\s\S]{1,4000}/g);
+  props.getKeys().forEach(function (k) { if (k.indexOf(clave) === 0) props.deleteProperty(k); });
+  partes.forEach(function (p, i) { props.setProperty(clave + '_' + i, p); });
+}
+
+function guardado_(props, f, desde) {
+  var clave = 'REPORTE_' + f + '_' + desde;
+  var texto = props.getProperty(clave) || ''; // así lo guardaba la versión anterior
+  for (var i = 0, p; (p = props.getProperty(clave + '_' + i)); i++) texto += p;
+  return texto ? JSON.parse(texto) : null;
+}
+
+/** Borra lo guardado hasta esa fecha; con null, todo lo de esa frecuencia. */
 function olvidar_(props, f, hasta) {
   var inicio = 'REPORTE_' + f + '_';
   props.getKeys().forEach(function (k) {
-    if (k.indexOf(inicio) === 0 && (!hasta || k.slice(inicio.length) <= hasta)) props.deleteProperty(k);
+    if (k.indexOf(inicio) === 0 && (!hasta || k.slice(inicio.length, inicio.length + 10) <= hasta)) props.deleteProperty(k);
   });
   if (!hasta) props.deleteProperty('ENVIADO_' + f);
 }
@@ -242,13 +257,17 @@ function olvidar_(props, f, hasta) {
 function limpiar_(r) {
   var fecha = function (s) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error('Fecha no válida.'); return s; };
   var monto = function (n) { if (typeof n !== 'number' || !isFinite(n)) throw new Error('Monto no válido.'); return Math.round(n); };
+  var nombre = function (s) { return String(s).replace(/https?:|www\.|[\/<>]/gi, ' ').slice(0, 40); };
   if (!FRECUENCIAS.hasOwnProperty(r.frecuencia)) throw new Error('Frecuencia no válida.');
   var limpio = { frecuencia: r.frecuencia, desde: fecha(r.desde), hasta: fecha(r.hasta), guardado: hoy_() };
   ['gasto', 'tarjetas', 'efectivo', 'entreCuentas', 'pagosTarjeta', 'entradas', 'porRevisar'].forEach(function (k) { limpio[k] = monto(r[k]); });
   limpio.gastoAnterior = r.gastoAnterior === null || r.gastoAnterior === undefined ? null : monto(r.gastoAnterior);
   limpio.comercios = (r.comercios || []).slice(0, 5).map(function (c) {
-    return { nombre: String(c.nombre).replace(/https?:|www\.|[\/<>]/gi, ' ').slice(0, 40), centavos: monto(c.centavos) };
+    return { nombre: nombre(c.nombre), centavos: monto(c.centavos) };
   });
+  limpio.meses = (r.meses || []).slice(0, 12).map(function (m) { return { desde: fecha(m.desde), centavos: monto(m.centavos) }; });
+  limpio.gastos = (r.gastos || []).slice(0, MAXIMO_GASTOS).map(function (g) { return { fecha: fecha(g.fecha), nombre: nombre(g.nombre), centavos: monto(g.centavos) }; });
+  limpio.otrosGastos = monto(r.otrosGastos || 0) + Math.max(0, (r.gastos || []).length - MAXIMO_GASTOS);
   return limpio;
 }
 
@@ -296,6 +315,29 @@ function dia_(f) {
   return d[2] + ' de ' + MESES[d[1] - 1];
 }
 
+function diaSemana_(f) {
+  return DIAS[new Date(f + 'T00:00:00Z').getUTCDay()] + ' ' + dia_(f);
+}
+
+/** Semana y mes: todos los gastos, día por día. Trimestre y año: total de cada mes y los gastos más grandes. */
+function gastos_(r, tabla, titulo) {
+  if (!r.gastos || !r.gastos.length) return ''; // la app instalada todavía no los manda
+  var porDia = r.frecuencia === 'semanal' || r.frecuencia === 'mensual', cuerpo = '';
+  if (!porDia && r.meses.length) cuerpo += titulo('Mes por mes') + tabla(r.meses.map(function (m) { return [MESES[Number(m.desde.slice(5, 7)) - 1], m.centavos]; }));
+  if (porDia) {
+    var dias = {};
+    r.gastos.forEach(function (g) { (dias[g.fecha] = dias[g.fecha] || []).push(g); });
+    cuerpo += titulo('Tus gastos, día por día');
+    Object.keys(dias).sort().forEach(function (f) {
+      cuerpo += '<p style="font-weight:bold;margin:0">' + diaSemana_(f) + '</p>' + tabla(dias[f].map(function (g) { return [g.nombre, g.centavos]; }));
+    });
+  } else {
+    cuerpo += titulo('Tus gastos más grandes') + tabla(r.gastos.slice().sort(function (a, b) { return b.centavos - a.centavos; }).map(function (g) { return [dia_(g.fecha) + ': ' + g.nombre, g.centavos]; }));
+  }
+  if (r.otrosGastos > 0) cuerpo += '<p style="margin:0 0 16px">' + (r.otrosGastos === 1 ? 'Hay 1 gasto más' : 'Hay ' + r.otrosGastos + ' gastos más') + ' en la app.</p>';
+  return cuerpo;
+}
+
 function dinero_(c) {
   var n = Math.abs(c), entero = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+$)/g, '.');
   return (c < 0 ? '-' : '') + '$' + entero + ',' + ('0' + (n % 100)).slice(-2);
@@ -309,6 +351,7 @@ function html_(r) {
       return '<tr><td style="padding:8px 0;border-bottom:1px solid #ddd">' + seguro(f[0]) + '</td><td style="padding:8px 0;border-bottom:1px solid #ddd;text-align:right">' + dinero_(f[1]) + '</td></tr>';
     }).join('') + '</table>';
   };
+  var titulo = function (s) { return '<h2 style="font-size:16px;margin:0 0 8px">' + s + '</h2>'; };
   var cuerpo = '<h1 style="font-size:20px;margin:0 0 16px">' + seguro('Tu ' + (r.frecuencia === 'anual' ? nombre_(r) : r.frecuencia === 'semanal' ? nombre_(r) : FRECUENCIAS[r.frecuencia] + ': ' + nombre_(r))) + '</h1>';
   if (r.vacio) {
     cuerpo += parrafo('No abriste la app en ese período, así que no hay totales que mostrar. Ábrela para ponerla al día.');
@@ -320,7 +363,8 @@ function html_(r) {
       cuerpo += parrafo(d === 0 ? 'Lo mismo que en el período anterior.' : dinero_(Math.abs(d)) + (d > 0 ? ' más' : ' menos') + ' que en el período anterior.');
     }
     cuerpo += tabla([['Con tarjeta', r.tarjetas], ['En efectivo', r.efectivo], ['Dinero que recibiste', r.entradas], ['Entre tus cuentas (no es gasto)', r.entreCuentas], ['Pagos de tarjetas (no es gasto)', r.pagosTarjeta]]);
-    if (r.comercios.length) cuerpo += '<h2 style="font-size:16px;margin:0 0 8px">Donde más gastaste</h2>' + tabla(r.comercios.map(function (c) { return [c.nombre, c.centavos]; }));
+    if (r.comercios.length) cuerpo += titulo('Donde más gastaste') + tabla(r.comercios.map(function (c) { return [c.nombre, c.centavos]; }));
+    cuerpo += gastos_(r, tabla, titulo);
     if (r.porRevisar > 0) cuerpo += parrafo(r.porRevisar === 1 ? 'Hay 1 movimiento por revisar en la app.' : 'Hay ' + r.porRevisar + ' movimientos por revisar en la app.');
   }
   return '<div style="font-family:sans-serif;font-size:15px;color:#222;max-width:480px;margin:0 auto;padding:16px">' + cuerpo + '</div>';

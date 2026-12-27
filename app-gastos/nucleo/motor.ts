@@ -3,7 +3,7 @@ import { VERSION_LECTOR, type Movimiento } from '../../lector-avisos/src/lector.
 import type { Frecuencia, Totales } from '../../lector-avisos/src/reportes.ts';
 import type { Manual } from './efectivo.ts';
 import { anterior, esFecha, hoyEcuador, sumarDias, tramo, vecino, type Periodo, type Tramo } from './fechas.ts';
-import { MARGEN_DIAS, conEfectivo, resumir, vistas, type Guardado } from './reporte.ts';
+import { MARGEN_DIAS, conEfectivo, resumir, nombreGasto, vistas, type Guardado } from './reporte.ts';
 import type { Correccion, Reporte, Vista, Yo } from './tipos.ts';
 
 export interface Fuente { direccion: string; clave: string }
@@ -41,7 +41,7 @@ export const datosNuevos = (nombre: string): Datos => ({
 /** Trae una página de avisos y los pasa al almacén. */
 export type Recoger = (f: Fuente, cursor: string | null, desde: string | null, a: Almacen) => Promise<{ cursor: string; faltan: boolean }>;
 
-/** Manda los totales al programa de Gmail, que deja los reportes en el buzón de la persona. Sin frecuencias, los apaga. */
+/** Manda los totales y los gastos al programa de Gmail, que deja los reportes en el buzón de la persona. Sin frecuencias, los apaga. */
 export type Programar = (f: Fuente, frecuencias: Frecuencia[], totales: Totales[], probar?: boolean) => Promise<void>;
 const PERIODO = { semanal: 'semana', mensual: 'mes', trimestral: 'trimestre', anual: 'anio' } as const;
 
@@ -213,10 +213,16 @@ export class Motor {
       return [ahora, vecino(p, ahora, -1)].map((t): Totales => {
         // El correo sale con el período cerrado: se compara con el anterior completo.
         const r = this.reporte(p, t, sumarDias(t.hasta, 1));
+        const corto = p === 'semana' || p === 'mes', todos = this.movimientos(t).filter((v) => v.gastoCentavos > 0).reverse();
+        // Si no caben todos, van los más grandes, siempre en orden de fecha.
+        const van = new Set([...todos].sort((a, b) => b.gastoCentavos - a.gastoCentavos).slice(0, corto ? 200 : 15));
         return {
           frecuencia, desde: t.desde, hasta: t.hasta, gasto: r.gasto, gastoAnterior: r.gastoAnterior, tarjetas: r.tarjetas, efectivo: r.efectivo,
           entreCuentas: r.entreCuentas, pagosTarjeta: r.pagosTarjeta, entradas: r.entradas, porRevisar: r.porRevisar,
           comercios: r.porComercio.slice(0, 5).map(({ nombre, centavos }) => ({ nombre, centavos })),
+          gastos: todos.filter((v) => van.has(v)).map((v) => ({ fecha: v.fecha, nombre: nombreGasto(v), centavos: v.gastoCentavos })),
+          otrosGastos: todos.length - van.size,
+          meses: corto ? [] : r.barras.filter((b) => b.desde <= hoy).map(({ desde, centavos }) => ({ desde, centavos })),
         };
       });
     });

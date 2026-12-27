@@ -66,7 +66,7 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
       {yo.gmail.conectado && !DEMO ? <Seccion titulo="Reporte por correo">
         <Texto suave>Elige cada cuánto quieres recibirlo. Llega a tu mismo Gmail cuando termina cada período, con los datos hasta la última vez que abriste la app.</Texto>
         <Varias lista={CADA} valor={cada} onCambio={ponCada} />
-        <Texto talla="nota" suave>Del teléfono solo salen los totales y los cinco comercios donde más gastaste. Se guardan en tu cuenta de Google.</Texto>
+        <Texto talla="nota" suave>Para armarlo, salen del teléfono tus totales y tus gastos con fecha, lugar y monto. Se guardan solo en tu cuenta de Google y se borran de ahí cuando el reporte llega a tu correo.</Texto>
         {yo.fallaCorreo ? <Aviso error>{yo.fallaCorreo}</Aviso> : null}
         {cambio ? <Boton ocupado={ocupado === 'correo'} onPress={() => hacer('correo', async () => { await motor().elegirCorreo(cada); return cada.length ? 'Reporte por correo activado.' : 'Reporte por correo apagado.'; })}>{cada.length ? 'Activar' : 'Apagar'}</Boton>
           : yo.correo.length ? <Boton segundo ocupado={ocupado === 'prueba'} onPress={() => hacer('prueba', async () => { await motor().probarCorreo(); return 'Prueba enviada. Revisa tu Gmail.'; })}>Enviarme una prueba</Boton> : null}

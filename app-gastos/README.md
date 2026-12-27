@@ -36,7 +36,7 @@ El APK necesita Node 24, Java 21, el SDK de Android (`ANDROID_HOME`) y la firma 
 - La copia de seguridad es el mismo archivo cifrado. Sin copia, los movimientos se vuelven a leer desde Gmail, pero se pierden las correcciones y los gastos anotados a mano. La app avisa cuando hay anotados sin copia.
 - Un retiro del cajero cuenta como gasto. Cada gasto en efectivo que se anota se descuenta del retiro más reciente de los últimos 31 días (`nucleo/efectivo.ts`): el gasto pasa al día en que se hizo y no se suma dos veces.
 - El Excel se arma dentro del teléfono, sin bibliotecas (`nucleo/excel.ts`), y la vista previa usa el mismo libro. No va cifrado; la app lo dice.
-- Reporte por correo: después de cada revisión se mandan solo los totales al programa de Gmail (`../lector-avisos/src/reportes.ts`), que deja el reporte en el buzón de la persona al cerrar cada período.
+- Reporte por correo: después de cada revisión se mandan los totales y los gastos con fecha, lugar y monto al programa de Gmail (`../lector-avisos/src/reportes.ts`), que deja el reporte en el buzón de la persona al cerrar cada período.
 - La página solo puede hablar con Google Apps Script (política CSP en `armar.mjs`).
 - En iPhone, Safari y la app de la pantalla de inicio guardan por separado; por eso en Safari solo se muestran los pasos para instalarla.
 - iOS puede borrar datos de una app web si falta espacio. La app pide guardado persistente, pero iOS no lo garantiza.

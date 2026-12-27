@@ -55,10 +55,11 @@ La dirección acepta llamadas de cualquiera, porque el teléfono no inicia sesi�
 
 ## Reportes por correo
 
-`programarReportes({ direccion, clave }, frecuencias, totales, probar?)` de `src/reportes.ts` guarda los totales en el script de la persona. Cuando el período cierra, el script deja el reporte en su propio buzón, entre las 7 y las 8 de la mañana.
+`programarReportes({ direccion, clave }, frecuencias, totales, probar?)` de `src/reportes.ts` guarda el resumen en el script de la persona. Cuando el período cierra, el script deja el reporte en su propio buzón, entre las 7 y las 8 de la mañana.
 
 - Llamarla después de cada revisión, con el período en curso y el anterior de cada frecuencia elegida: `semanal` (de lunes a domingo), `mensual`, `trimestral` y `anual`.
-- Solo salen del teléfono los totales y los cinco comercios con más gasto. Se borran del script al entregar el reporte.
+- Salen del teléfono los totales, los cinco comercios con más gasto y los gastos con fecha, lugar y monto. Se borran del script al entregar el reporte.
+- Semana y mes llevan todos los gastos, día por día (hasta 200). Trimestre y año llevan el total de cada mes y los 15 gastos más grandes, para que se puedan leer.
 - Si la app no se abrió hasta el final, el correo dice hasta qué día tiene datos. Si no se abrió en todo el período, lo avisa.
 - La lista de frecuencias reemplaza a la anterior. Vacía, apaga los reportes y borra lo guardado.
 - `ErrorAlRecoger` con código `version`: el script instalado es anterior y hay que actualizarlo.

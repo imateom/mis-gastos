@@ -67,6 +67,9 @@ export function conEfectivo(l: Vista[], retiros: Vista[], manuales: Record<strin
 
 const suma = (l: Vista[], f: (v: Vista) => number) => l.reduce((s, v) => s + f(v), 0);
 
+/** Con qué nombre se muestra un gasto en los reportes. */
+export const nombreGasto = (v: Vista) => (v.flujo === 'interno' ? 'Costos de transferencias' : v.tipo === 'retiro' ? 'Efectivo sin anotar' : v.titulo);
+
 function agrupar(l: Vista[], nombre: (v: Vista) => string): Suma[] {
   const g = new Map<string, Suma>();
   for (const v of l) {
@@ -108,7 +111,7 @@ export function resumir(l: Vista[], anteriores: Vista[] | null, t: Tramo): Repor
     entradas: suma(de('entrada'), (v) => v.centavos),
     porRevisar: de('revisar').length,
     barras: barras(l, t),
-    porComercio: agrupar(gastos, (v) => (v.flujo === 'interno' ? 'Costos de transferencias' : v.tipo === 'retiro' ? 'Efectivo sin anotar' : v.titulo)),
+    porComercio: agrupar(gastos, nombreGasto),
     porTarjeta: agrupar(compras, (v) => v.medio),
   };
 }

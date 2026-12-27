@@ -1,4 +1,4 @@
-const VERSION = 'gastos-9cbf47f7d8e6';
+const VERSION = 'gastos-fbf05406b7a7';
 const ARCHIVOS = ["./","index.html","app.js","manifest.json","icono-180.png","icono-512.png"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((a) => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k.startsWith('gastos-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

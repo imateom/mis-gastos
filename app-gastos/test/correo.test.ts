@@ -35,6 +35,29 @@ test('manda los totales del período en curso y del anterior, iguales a los repo
   assert.equal(pedidos[3].probar, true);
 });
 
+test('cada gasto va con su fecha y la lista suma lo mismo que el total', async () => {
+  const { m, pedidos } = nuevo();
+  await m.anotar({ centavos: 123, que: 'Pan', fecha: HOY }, HOY);
+  await m.elegirCorreo(['semanal', 'mensual', 'trimestral', 'anual'], HOY);
+  for (const t of pedidos[0].t) {
+    const s = t.gastos.reduce((x, g) => x + g.centavos, 0), dias = t.gastos.map((g) => g.fecha);
+    assert.ok(dias.every((d) => d >= t.desde && d <= t.hasta));
+    assert.deepEqual(dias, [...dias].sort());
+    if (t.frecuencia === 'semanal' || t.frecuencia === 'mensual') assert.deepEqual([s, t.otrosGastos, t.meses], [t.gasto, 0, []]);
+    else {
+      assert.ok(t.gastos.length <= 15 && s <= t.gasto);
+      assert.equal(t.meses.reduce((x, b) => x + b.centavos, 0), t.gasto);
+    }
+  }
+  assert.ok(pedidos[0].t[0].gastos.some((g) => g.nombre === 'Pan' && g.fecha === HOY && g.centavos === 123));
+  const trimestre = pedidos[0].t[4], menor = Math.min(...trimestre.gastos.map((g) => g.centavos));
+  assert.ok(trimestre.otrosGastos > 0);
+  assert.deepEqual(trimestre.meses.map((b) => b.desde), ['2026-10-01', '2026-11-01', '2026-12-01']);
+  const todos = m.movimientos(tramo('trimestre', HOY)).filter((v) => v.gastoCentavos > 0);
+  assert.equal(todos.length, trimestre.gastos.length + trimestre.otrosGastos);
+  assert.ok(todos.filter((v) => v.gastoCentavos > menor).length < 15, 'son los más grandes');
+});
+
 test('un fallo del correo no estorba y desconectar lo apaga', async () => {
   const { m, pedidos, datos, fallar } = nuevo();
   await m.elegirCorreo(['anual'], HOY);

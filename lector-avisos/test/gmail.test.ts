@@ -82,7 +82,7 @@ function google(correos: Correo[], comoTexto = false) {
       base64EncodeWebSafe: (s: string, l: 'utf8') => Buffer.from(s, l).toString('base64url'),
     },
     PropertiesService: { getScriptProperties: () => ({
-      getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => { assert.ok(v.length < 9000); props.set(k, v); },
+      getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => { assert.ok(Buffer.byteLength(v) < 9000); props.set(k, v); },
       deleteProperty: (k: string) => props.delete(k), getKeys: () => [...props.keys()] }) },
     ScriptApp: {
       AuthMode: { FULL: 'full' }, requireAllScopes: (m: string) => assert.equal(m, 'full'),
@@ -252,7 +252,8 @@ test('preparar: cuenta, muestra la clave y excluye los códigos', () => {
 
 const totales = (frecuencia: Frecuencia, desde: string, hasta: string, mas: Partial<Totales> = {}): Totales => ({
   frecuencia, desde, hasta, gasto: 123456, gastoAnterior: 100000, tarjetas: 90000, efectivo: 2500, entreCuentas: 7000, pagosTarjeta: 8000, entradas: 200000, porRevisar: 2,
-  comercios: [{ nombre: 'TIENDA & CIA', centavos: 40000 }], ...mas });
+  comercios: [{ nombre: 'TIENDA & CIA', centavos: 40000 }],
+  gastos: [{ fecha: hasta, nombre: 'CAFE UNO', centavos: 350 }, { fecha: desde, nombre: 'TIENDA & CIA', centavos: 40000 }], otrosGastos: 0, meses: [], ...mas });
 function abrirReporte(m: { labelIds: string[]; raw: string }) {
   assert.deepEqual([...m.labelIds], ['INBOX', 'UNREAD']);
   const [cab, cuerpo] = Buffer.from(m.raw, 'base64url').toString().split('\r\n\r\n');
@@ -336,4 +337,40 @@ test('el programa solo pide leer, agregar a este buzón y correr con horario', (
   const m = JSON.parse(readFileSync(new URL('../gmail/appsscript.json', import.meta.url), 'utf8'));
   assert.deepEqual(m.oauthScopes.map((s: string) => s.split('/').pop()), ['gmail.readonly', 'gmail.insert', 'script.scriptapp']);
   assert.doesNotMatch(readFileSync(new URL('../gmail/Codigo.gs', import.meta.url), 'utf8'), /MailApp|GmailApp|\.send\(|\.trash\(|\.modify\(/);
+});
+
+test('reportes: semana y mes llevan cada gasto con su fecha; trimestre y año, meses y los más grandes', async () => {
+  const g = google([]);
+  g.corre('preparar');
+  const ver = async (t: Totales) => { await g.programa([t.frecuencia], [t], true); return abrirReporte(g.buzon.at(-1)!).html; };
+  const orden = (h: string, l: string[]) => { let i = -1; for (const s of l) { const j = h.indexOf(s, i + 1); assert.ok(j > i, s); i = j; } };
+  orden(await ver(totales('semanal', '2026-12-21', '2026-12-27')), ['día por día', 'lunes 21 de diciembre', 'TIENDA &amp; CIA', '$400,00', 'domingo 27 de diciembre', 'CAFE UNO', '$3,50']);
+  const anual = await ver(totales('anual', '2026-01-01', '2026-12-31', { otrosGastos: 80, meses: [{ desde: '2026-01-01', centavos: 700 }, { desde: '2026-02-01', centavos: 900 }],
+    gastos: [{ fecha: '2026-02-03', nombre: 'CHICO', centavos: 100 }, { fecha: '2026-05-06', nombre: 'GRANDE', centavos: 9000 }] }));
+  orden(anual, ['Mes por mes', 'enero', '$7,00', 'febrero', 'más grandes', '6 de mayo: GRANDE', '3 de febrero: CHICO', 'Hay 80 gastos más en la app']);
+  // Una app anterior no manda la lista.
+  const { gastos: _, meses: __, otrosGastos: ___, ...viejo } = totales('mensual', '2026-12-01', '2026-12-31');
+  assert.doesNotMatch(await ver(viejo as Totales), /día por día|gastos más/);
+});
+
+test('reportes: una lista larga se guarda en partes, se reemplaza entera y se borra al entregarla', async () => {
+  const g = google([]);
+  g.corre('preparar');
+  const lista = (n: number) => Array.from({ length: n }, (_, i) => ({ fecha: '2026-12-15', nombre: `Peñón número ${i} de la compañía ñandú`, centavos: 100 + i }));
+  await g.programa(['mensual'], [totales('mensual', '2026-12-01', '2026-12-31', { gastos: lista(230) })]);
+  const partes = () => [...g.props.keys()].filter((k) => k.startsWith('REPORTE_')).length;
+  assert.ok(partes() > 2);
+  pasar(g, '2027-01-01');
+  const { html } = abrirReporte(g.buzon[0]);
+  assert.ok(html.includes('Peñón número 199 ') && !html.includes('Peñón número 200 ') && html.includes('Hay 30 gastos más'));
+  assert.equal(partes(), 0);
+  await g.programa(['mensual'], [totales('mensual', '2027-01-01', '2027-01-31', { gastos: lista(200) })]);
+  await g.programa(['mensual'], [totales('mensual', '2027-01-01', '2027-01-31')]);
+  assert.equal(partes(), 1);
+  // Lo que guardó la versión anterior, en un solo dato, también se entrega y se borra.
+  const k = 'REPORTE_mensual_2027-01-01';
+  g.props.set(k, g.props.get(`${k}_0`)!); g.props.delete(`${k}_0`);
+  pasar(g, '2027-02-01');
+  assert.ok(abrirReporte(g.buzon[1]).html.includes('CAFE UNO'));
+  assert.equal(partes(), 0);
 });
