@@ -56,7 +56,7 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
       </Seccion>
       <Seccion titulo="Para reconocer mis cuentas">
         <Campo rotulo="Nombre completo" value={nombre} onChangeText={ponNombre} ayuda="Como aparece en los avisos de tu banco." />
-        <Campo rotulo="Mis cuentas" value={cuentas} onChangeText={ponCuentas} ayuda="Solo los últimos números de cada una, separados por comas. Por ejemplo: 3303, 4444." />
+        <Campo rotulo="Mis cuentas" value={cuentas} onChangeText={ponCuentas} ayuda="Solo los últimos 4 números o más de cada una, separados por comas. Por ejemplo: 3303, 4444." />
         <Boton ocupado={ocupado === 'guardar'} onPress={() => hacer('guardar', async () => {
           await motor().cambiarYo(nombre, cuentas.split(/[,;\s]+/).filter(Boolean));
           return 'Guardado.';

@@ -187,3 +187,24 @@ test('pagar la propia tarjeta no es gasto aunque en la app el nombre esté corto
   assert.equal(conciliar([pago], { nombres: ['Ana Pérez'] })[0].flujo, 'interno');
   assert.equal(conciliar([pago], { nombres: ['Luis Ruiz'] })[0].flujo, 'salida');
 });
+
+test('el nombre de otra persona pesa más que los dígitos de la cuenta', () => {
+  const base = mov(x.jaMovil);
+  const flujo = (nombre: string | null, cuenta: string, propias: string[], nombres = ['Ana Pérez']) =>
+    conciliar([{ ...base, destino: { nombre, cuenta, entidad: null } }], { nombres, cuentasPropias: propias })[0].flujo;
+  assert.equal(flujo('SOTO VERA LUIS PEDRO', '55XXX11', ['1111']), 'salida', 'coinciden dos dígitos por azar');
+  assert.equal(flujo('SOTO VERA LUIS PEDRO', '550001111', ['1111']), 'salida', 'también con cuatro');
+  assert.equal(flujo('PEREZ LOPEZ JOSE', '55XXX11', ['1111']), 'salida', 'un familiar');
+  assert.equal(flujo('PEREZ ANA', '55XXX11', ['1111'], ['Ana María Pérez López']), 'interno', 'su nombre recortado');
+  assert.equal(flujo(null, '55XXX11', ['1111']), 'revisar', 'sin nombre, dos dígitos no bastan');
+  assert.equal(flujo(null, '550001111', ['111']), 'revisar', 'ni tres');
+  assert.equal(flujo(null, '550001111', ['1111']), 'interno');
+  assert.equal(flujo(null, '55XXX22', ['1111']), 'salida');
+  assert.equal(flujo('ANA MARIA PEREZ LOPEZ', '55XXX22', []), 'interno');
+});
+
+test('no junta transferencias iguales a personas distintas', () => {
+  const [a, b] = [mov(x.jepFaster), mov(x.jaPagos)];
+  assert.equal(conciliar([a, b], ana).length, 1);
+  assert.equal(conciliar([a, { ...b, destino: { ...b.destino!, nombre: 'SOTO VERA LUIS PEDRO' } }], ana).length, 2);
+});

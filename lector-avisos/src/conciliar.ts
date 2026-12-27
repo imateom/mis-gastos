@@ -3,7 +3,7 @@ import type { Movimiento } from './lector.ts';
 export interface Persona {
   /** Nombre como sale en los avisos; el orden no importa y puede faltar alguna palabra ("Ana Perez"). */
   nombres: string[];
-  /** Últimos dígitos de cuentas propias donde el aviso no trae el nombre. */
+  /** Últimos dígitos de cuentas propias. Solo cuentan donde el aviso no trae un nombre completo. */
   cuentasPropias?: string[];
 }
 
@@ -38,12 +38,45 @@ function nombreAbreviado(corto: string, completo: string): boolean {
   });
 }
 
+/** Si el nombre de un aviso es el de la persona. Un solo nombre o apellido no alcanza para saberlo. */
+export function esLaPersona(nombre: string, nombres: string[]): boolean {
+  return nombres.some((n) => mismoNombre(nombre, n) || nombreAbreviado(n, nombre));
+}
+
+/** Con menos de dos palabras no se sabe de quién es. */
+const nombreCompleto = (s: string | null | undefined): s is string => !!s && palabras(s).filter((x) => x.length > 1).length >= 2;
+
+/** Dos nombres completos que casi no comparten palabras. Los bancos cambian el orden y a veces los recortan. */
+function otroNombre(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!nombreCompleto(a) || !nombreCompleto(b)) return false;
+  const y = new Set(palabras(b));
+  return new Set(palabras(a).filter((x) => y.has(x))).size < 2;
+}
+
 const finalVisible = (c: string) => c.match(/\d+$/)?.[0] ?? '';
 
 /** Compara los últimos dígitos visibles, porque cada entidad tapa la cuenta a su manera. */
 export function mismaCuenta(a: string | null | undefined, b: string | null | undefined): boolean {
   const x = finalVisible(a ?? ''), y = finalVisible(b ?? '');
   return Math.min(x.length, y.length) >= 2 && (x.endsWith(y) || y.endsWith(x));
+}
+
+/** Con menos dígitos en común, la cuenta de otra persona puede coincidir por azar. */
+const DIGITOS_SEGUROS = 4;
+
+/**
+ * Si un lado de la transferencia es de la persona, según todos sus avisos. Manda el nombre: Jardín Azuayo
+ * solo muestra dos dígitos. Sin nombre y con pocos dígitos en común devuelve null, que es no saber.
+ */
+function esPropio(partes: Movimiento['origen'][], { nombres, cuentasPropias = [] }: Persona): boolean | null {
+  const escritos = partes.map((p) => p?.nombre).filter(nombreCompleto);
+  if (escritos.some((n) => esLaPersona(n, nombres))) return true;
+  let digitos = 0;
+  for (const p of partes) for (const c of cuentasPropias)
+    if (mismaCuenta(p?.cuenta, c)) digitos = Math.max(digitos, Math.min(finalVisible(p!.cuenta!).length, finalVisible(c).length));
+  if (!digitos) return false;
+  if (escritos.length && nombres.some(nombreCompleto)) return escritos.some((n) => nombres.some((c) => nombreAbreviado(n, c)));
+  return digitos >= DIGITOS_SEGUROS || null;
 }
 
 const segundos = (m: Movimiento) => Date.parse(`${m.fecha}T${m.hora ?? '00:00:00'}Z`) / 1000;
@@ -53,6 +86,7 @@ function mismaTransferencia(a: Movimiento, b: Movimiento): number | null {
   if (a.plantilla === b.plantilla || a.centavos !== b.centavos) return null;
   if (a.entidad === b.entidad && a.referencia && b.referencia) return null;
   if (!mismaCuenta(a.origen?.cuenta, b.origen?.cuenta) || !mismaCuenta(a.destino?.cuenta, b.destino?.cuenta)) return null;
+  if (otroNombre(a.origen?.nombre, b.origen?.nombre) || otroNombre(a.destino?.nombre, b.destino?.nombre)) return null;
   if (a.hora && b.hora) {
     const d = Math.abs(segundos(a) - segundos(b));
     return d <= 180 ? d : null;
@@ -108,19 +142,15 @@ export function conciliar<T extends Movimiento>(entrada: T[], persona: Persona):
     return a.centavos === b.centavos && d >= 0 && d <= 5 ? d : null;
   });
 
-  const propio = (p: Movimiento['origen']) =>
-    !!p && ((!!p.nombre && persona.nombres.some((n) => mismoNombre(p.nombre!, n) || nombreAbreviado(n, p.nombre!))) ||
-      !!persona.cuentasPropias?.some((c) => mismaCuenta(p.cuenta, c)));
-
   for (const g of grupos) {
     const m = g.principal;
     const todos = [m, ...g.respaldos];
     const costo = Math.max(...todos.map((x) => x.costoCentavos));
     if (m.tipo === 'transferencia') {
       // Pichincha no escribe el nombre de origen: su aviso solo llega a quien envía.
-      const sale = todos.some((x) => propio(x.origen)) || todos.every((x) => !x.origen?.nombre);
-      const entra = todos.some((x) => propio(x.destino));
-      g.flujo = sale && entra ? 'interno' : sale ? 'salida' : entra ? 'entrada' : 'revisar';
+      const sale = todos.every((x) => !x.origen?.nombre) || esPropio(todos.map((x) => x.origen), persona);
+      const entra = esPropio(todos.map((x) => x.destino), persona);
+      g.flujo = sale === null || entra === null ? 'revisar' : sale && entra ? 'interno' : sale ? 'salida' : entra ? 'entrada' : 'revisar';
     } else if (m.tipo === 'pago_tarjeta') {
       const n = m.destino?.nombre;
       g.flujo = g.respaldos.length || (n && persona.nombres.some((c) => nombreAbreviado(n, c) || nombreAbreviado(c, n))) ? 'interno' : 'salida';

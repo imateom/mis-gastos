@@ -121,7 +121,8 @@ export class Motor {
 
   async cambiarYo(nombre: string, cuentas: string[]): Promise<void> {
     if (nombre.trim().length < 3) throw new Error('Escribe tu nombre completo.');
-    if (cuentas.some((c) => !/^\d{3,20}$/.test(c))) throw new Error('De cada cuenta escribe solo los últimos números, al menos 3.');
+    // Con menos de 4 no se distingue de la cuenta de otra persona; las que ya estaban guardadas se respetan.
+    if (cuentas.some((c) => !/^\d{4,20}$/.test(c) && !this.datos.cuentasPropias.includes(c))) throw new Error('De cada cuenta escribe solo los últimos números, al menos 4.');
     await this.cambiar(() => ({ nombre: nombre.trim(), cuentasPropias: [...new Set(cuentas)] }));
   }
 

@@ -33,10 +33,17 @@ test('si dos bancos encajan igual, no se adivina', () => {
   assert.equal(corta([ja], [{ ...servicio, cuenta: '99XX1111' }]), 'JA → ·1111', 'el final coincide, pero el inicio no');
 });
 
+test('la cuenta de otra persona que termina igual no dice el banco de la mía', () => {
+  const a = { ...ja, destino: { ...ja.destino!, cuenta: '55XXXXXX22' } };
+  const ajena = { ...mov(ej.jepTransferencia(ej.YO, 'RUIZ SOTO LUIS')), destino: { nombre: 'RUIZ SOTO LUIS', cuenta: 'XXXX2222', entidad: 'JEP' } };
+  assert.equal(corta([a], [ajena]), 'JA → ·22');
+  assert.equal(corta([a], [{ ...ajena, destino: { ...ajena.destino, nombre: 'Ana Perez L' } }]), 'JA → JEP');
+});
+
 test('solo lo propio lleva ruta, también si la persona lo corrigió', () => {
   const l = [{ ...ja, id: 'a' }, { ...faster, id: 'b' }], t = { desde: '', hasta: '9' };
   const ver = (nombre: string, c: ['a', 'interno' | 'salida'][] = []) => vistas(l, { nombres: [nombre], cuentasPropias: ['3303'] }, new Map(c), t)[0];
-  assert.deepEqual(ver(ej.YO).ruta, { corta: 'JA → JEP', de: 'Jardín Azuayo ·3303', a: 'JEP ·1111' });
+  assert.deepEqual(ver(ej.YO).ruta, { corta: 'JA → JEP', de: 'Jardín Azuayo ·3303', a: 'JEP ·1111', aNombreDe: ej.YO });
   assert.equal(ver(ej.YO, [['a', 'salida']]).ruta, null);
   assert.equal(ver('Otra Persona').ruta, null);
   assert.equal(ver('Otra Persona', [['a', 'interno']]).ruta?.corta, 'JA → JEP');

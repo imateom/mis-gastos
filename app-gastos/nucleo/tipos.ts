@@ -7,7 +7,7 @@ export type { Entidad, Flujo, Tipo };
 export type Correccion = 'salida' | 'interno' | 'entrada';
 
 /** Por ejemplo "JA → JEP", y cada lado con su número para el detalle. */
-export interface Ruta { corta: string; de: string; a: string }
+export interface Ruta { corta: string; de: string; a: string; /** Quién recibe, como lo escribe el banco: deja ver si la app se equivocó. */ aNombreDe: string | null }
 
 export interface Vista {
   id: string;

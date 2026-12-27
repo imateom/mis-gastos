@@ -140,6 +140,28 @@ test('lo marcado como gasto que ahora se entiende como interno se pregunta una s
   assert.equal(c.dudosas().length, 0, 'lo que marca ahora ya es una decisión informada');
 });
 
+test('un pago a otra persona es gasto aunque su cuenta termine como la mía', async () => {
+  const ajeno = { ...ej.jaPagos, texto: ej.jaPagos.texto.replace(`destino:* ${ej.YO}`, 'destino:* RUIZ SOTO LUIS').replace('406000001111', '77XXXXXX03') };
+  assert.notEqual(ajeno.texto, ej.jaPagos.texto);
+  const g = gmail([ajeno].map((x) => aviso(x)));
+  let d = { ...datosNuevos(ej.YO), cuentasPropias: ['3303'] };
+  const m = new Motor(d, async (x) => { d = x as typeof d; }, g.recoger);
+  await m.conectar(FUENTE);
+  await m.revisar();
+  // Así queda también lo que el botón "No son gasto" cambió antes por error: sin corrección, manda la regla.
+  const v = m.movimientos(TRIMESTRE)[0];
+  assert.deepEqual([v.flujo, v.corregido, v.gastoCentavos, v.ruta], ['salida', false, 1400, null]);
+  await m.corregir(v.id, 'salida');
+  await m.resolverDudosas([], true);
+  assert.equal(new Motor({ ...structuredClone(d), confirmadas: [] }, async () => {}, nada).dudosas().length, 0, 'ya no se ofrece cambiarlo');
+  await m.corregir(v.id, 'interno');
+  assert.equal(m.movimientos(TRIMESTRE)[0].flujo, 'interno', 'lo que la persona decide se respeta');
+
+  await assert.rejects(m.cambiarYo(ej.YO, ['3303', '303']), /al menos 4/);
+  const vieja = new Motor({ ...structuredClone(d), cuentasPropias: ['303'] }, async () => {}, nada);
+  await vieja.cambiarYo(ej.YO, ['303', '4444']);
+});
+
 test('si dos avisos resultan ser el mismo, se conserva el que la persona corrigió', () => {
   const d = datosDeEjemplo(HOY), [id, mov] = Object.entries(d.movimientos).find(([, x]) => x.tipo === 'compra' && x.fecha >= TRIMESTRE.desde)!;
   d.movimientos = { a: { ...mov, referencia: '77' }, [id]: { ...mov, referencia: '77' } };
@@ -152,7 +174,7 @@ test('si no se puede guardar, no se muestra como hecho', async () => {
   const m = new Motor(datosNuevos('Ana Perez'), async () => { throw new Error('sin espacio'); }, nada);
   await assert.rejects(m.cambiarYo('Otro Nombre', []), /sin espacio/);
   assert.equal(m.yo().nombre, 'Ana Perez');
-  await assert.rejects(m.cambiarYo('Ana', ['12']), /al menos 3/);
+  await assert.rejects(m.cambiarYo('Ana', ['12']), /al menos 4/);
 });
 
 test('datos de ejemplo: cada reporte cuadra con su lista', () => {

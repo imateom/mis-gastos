@@ -37,7 +37,7 @@ export function Detalle({ m, onCerrar }: { m: Vista | null; onCerrar: () => void
         <View style={{ gap: 8 }}>
           {fila('Nombre', v.titulo.length > 40 ? v.titulo : null)}
           {fila('Fecha', mayuscula(nombreDia(v.fecha)) + (v.hora ? `, ${v.hora.slice(0, 5)}` : ''))}
-          {v.ruta ? [fila('De', v.ruta.de), fila('A', v.ruta.a)] : fila('Cuenta o tarjeta', v.medio)}
+          {v.ruta ? [fila('De', v.ruta.de), fila('A', v.ruta.a), fila('A nombre de', v.ruta.aNombreDe)] : fila('Cuenta o tarjeta', v.medio)}
           {fila('Detalle', v.detalle)}
           {fila('Costo de la operación', v.costoCentavos ? dinero(v.costoCentavos) : null)}
           {v.anotado ? fila('Ya anotado en efectivo', dinero(v.anotado)) : null}
