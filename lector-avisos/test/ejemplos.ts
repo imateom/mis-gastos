@@ -52,3 +52,17 @@ export const jaMovilHtml = (destino: string) => {
     fila('Dispositivo:', 'Telefono'), fila('Transacci&oacute;n:', 'Transferencia'), fila('Producto:', 'Ahorro Vista'), fila('N&uacute;mero de comprobante:', '510000003'),
   ].join('')}</table><br/><p>Conocedor de las penas de perjurio y de las disposiciones del Art. 1</p>Si usted no realiz&oacute; esta operaci&oacute;n`;
 };
+
+export const jaServicioHtml = (() => {
+  const fila = (a: string, b: string) => `<tr><td><strong>${a}</strong></td><td>${b}</td></tr>`;
+  const raya = '<tr><td colspan="2"><hr></td></tr>';
+  return `<p>Fecha: 2026-08-14 10:20:35</p>Su pago de servicios se realiz&oacute; con &eacute;xito.<table>${[
+    fila('Total pagado:', '6.30'), fila('Instituci&oacute;n:', 'RECARGAS PRUEBA - PAQUETE'), raya,
+    fila('Cuenta origen:', '33XXX03'), fila('Propietario cuenta origen:', 'ANA MARIA PEREZ LOPEZ'), raya,
+    fila('Nombre del cliente:', 'RECARGA ELECTRONICA'), fila('Tipo de pago:', 'Pago por M&oacute;vil'), raya,
+    fila('Fecha y hora de corte:', '14/08/2026 10:20:11'), fila('Fecha y hora de pago:', '14/08/2026 10:20:22'),
+    fila('Transacci&oacute;n:', 'Pago de servicios'), fila('N&uacute;mero de comprobante:', '510000004'),
+  ].join('')}</table>`;
+})();
+export const jepProcesada = { de: 'jepvirtual@coopjep.fin.ec', asunto: 'NOTIFICACION TRANSFERENCIA ACREDITADA', texto: `| *NOTIFICACION DE TRANFERENCIA ACREDITADA* |\n\n| * Titular de la Cuenta:* | ${YO} |\n| * Transaccion:* | TRANSFERENCIA INTERBANCARIA ACREDITADA |\n| * Canal:* | JEP MOVIL |\n| * Beneficiario:* | ${YO} |\n| * Institución Beneficiaria:* | COOP. DE PRUEBA |\n| * Cuenta Beneficiario:* | 333XXXXXX303 |\n| * Concepto:* | 99 |\n| * Valor:* | $7.00 |\n\n| *NOTA:* La transferencia interbancaria ha sido procesada correctamente. | Fecha: 08/09/2026 10:30:00 |` };
+export const jepAnuncio = { de: JEP_C, asunto: 'RENOVACIÓN SERVICIO ANUAL DE TARJETA DE DÉBITO', texto: 'TARJETAS JEP informa que el *20/11/2026* se procederá a debitar *$2.09* por renovación del servicio anual de tarjeta de débito *400000XXXXXX0000*.' };

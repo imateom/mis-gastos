@@ -166,3 +166,18 @@ test('quien escribe en la app solo un nombre y un apellido también es reconocid
   assert.equal(flujo('PEREZ LOPEZ ANA MARIA', 'PEREZ LOPEZ JOSE', 'Ana Pérez'), 'salida', 'un familiar con los mismos apellidos es otra persona');
   assert.equal(flujo('PEREZ LOPEZ ANA MARIA', 'RUIZ SOTO LUIS', 'Ana'), 'revisar', 'una sola palabra no alcanza');
 });
+
+test('pago de servicios de Jardín Azuayo', () => {
+  igual(mov({ de: 'jasac@jardinazuayo.fin.ec', asunto: 'COAC Jardín Azuayo - Móvil: Pago de servicios', texto: htmlATexto(x.jaServicioHtml) }),
+    { tipo: 'pago_servicio', centavos: 630, fecha: '2026-08-14', hora: '10:20:22', comercio: 'RECARGAS PRUEBA - PAQUETE', cuenta: '33XXX03', referencia: '510000004' });
+});
+
+test('avisos que repiten o anuncian un movimiento, y los informativos, no van a la lista por revisar', () => {
+  assert.equal(leer(x.jepProcesada).clase, 'ignorado');
+  assert.equal(leer(x.jepAnuncio).clase, 'ignorado');
+  assert.equal(leer(x.jepRenovacion).clase, 'movimiento', 'el cobro real de la renovación sí cuenta');
+  assert.equal(leer({ ...x.jepProcesada, texto: 'TRANSFERENCIA ACREDITADA en su cuenta por $7.00' }).clase, 'desconocido', 'otra plantilla se revisa');
+  for (const asunto of ['Ya puedes usar Apple Pay', 'Ya puedes usar Apple Pay con tu Tarjeta Jep en miles de comercios', 'VINCULACION JEP FASTER', 'OLVIDO DE USUARIO'])
+    assert.equal(leer({ de: x.jepProcesada.de, asunto, texto: 'Estimado(a)' }).clase, 'ignorado', asunto);
+  assert.equal(leer({ de: x.jepProcesada.de, asunto: 'OLVIDO DE CONTRASEÑA', texto: 'Estimado(a)' }).clase, 'secreto');
+});
