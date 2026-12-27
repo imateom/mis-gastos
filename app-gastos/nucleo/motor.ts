@@ -1,7 +1,8 @@
 import type { Almacen } from '../../lector-avisos/src/aviso.ts';
 import { VERSION_LECTOR, type Movimiento } from '../../lector-avisos/src/lector.ts';
+import type { Frecuencia, Totales } from '../../lector-avisos/src/reportes.ts';
 import type { Manual } from './efectivo.ts';
-import { anterior, esFecha, sumarDias, type Periodo, type Tramo } from './fechas.ts';
+import { anterior, esFecha, hoyEcuador, sumarDias, tramo, vecino, type Periodo, type Tramo } from './fechas.ts';
 import { MARGEN_DIAS, conEfectivo, resumir, vistas, type Guardado } from './reporte.ts';
 import type { Correccion, Reporte, Vista, Yo } from './tipos.ts';
 
@@ -27,6 +28,8 @@ export interface Datos {
   manuales?: Record<string, Manual>;
   /** Cuándo se hizo la última copia de seguridad. */
   respaldado?: string;
+  /** Cada cuánto la persona pidió recibir el reporte en su Gmail. */
+  correo?: Frecuencia[];
 }
 
 export const datosNuevos = (nombre: string): Datos => ({
@@ -36,6 +39,10 @@ export const datosNuevos = (nombre: string): Datos => ({
 /** Trae una página de avisos y los pasa al almacén. */
 export type Recoger = (f: Fuente, cursor: string | null, desde: string | null, a: Almacen) => Promise<{ cursor: string; faltan: boolean }>;
 
+/** Manda los totales al programa de Gmail, que deja los reportes en el buzón de la persona. Sin frecuencias, los apaga. */
+export type Programar = (f: Fuente, frecuencias: Frecuencia[], totales: Totales[], probar?: boolean) => Promise<void>;
+const PERIODO = { semanal: 'semana', mensual: 'mes', trimestral: 'trimestre', anual: 'anio' } as const;
+
 const PAGINAS = 400;
 /** En cada teléfono hay una sola persona. */
 export const PERSONA = 'yo';
@@ -44,6 +51,10 @@ export class Motor {
   private datos: Datos;
   private guardar: (d: Datos) => Promise<void>;
   private recoger: Recoger;
+  private programar: Programar;
+  /** Lo último que recibió el programa de Gmail, para no mandar lo mismo cada vez. */
+  private mandado = '';
+  private fallaCorreo: string | null = null;
   private enMarcha: Promise<void> | null = null;
   private fila: Promise<void> = Promise.resolve();
   private cerrado = false;
@@ -53,10 +64,11 @@ export class Motor {
   private leidos: number | null = null;
   private oyentes = new Set<() => void>();
 
-  constructor(datos: Datos, guardar: (d: Datos) => Promise<void>, recoger: Recoger) {
+  constructor(datos: Datos, guardar: (d: Datos) => Promise<void>, recoger: Recoger, programar: Programar = async () => {}) {
     this.datos = datos;
     this.guardar = guardar;
     this.recoger = recoger;
+    this.programar = programar;
   }
 
   /** Avisa cuando cambian los datos, para refrescar la pantalla. */
@@ -97,6 +109,7 @@ export class Motor {
       nombre: d.nombre, cuentasPropias: d.cuentasPropias,
       gmail: { conectado: !!d.fuente, revisado: d.revisado, ultimoAviso: d.ultimoAviso, leidos: this.leidos },
       sinLeer: Object.values(d.sinLeer).sort((a, b) => b.recibido.localeCompare(a.recibido)).slice(0, 20),
+      correo: d.correo ?? [], fallaCorreo: this.fallaCorreo,
       sinCopia: Object.values(d.manuales ?? {}).filter((g) => !d.respaldado || g.cambiado > d.respaldado).length,
     };
   }
@@ -155,14 +168,61 @@ export class Motor {
 
   /** Lee solo la primera página; `revisar` trae el resto. La conexión se guarda solo si funcionó. Cambiarla vuelve a leer desde el inicio; los repetidos no se duplican. */
   async conectar(f: Fuente, desde: string | null = null): Promise<void> {
+    const antes = this.datos.fuente;
     this.turno++;
     await this.enMarcha?.catch(() => {});
     await (this.enMarcha = this.ir(f, null, 1, desde).finally(() => { this.enMarcha = null; }));
+    // El programa anterior seguiría mandando reportes viejos.
+    if (antes && antes.direccion !== f.direccion && this.datos.correo?.length) await this.programar(antes, [], []).catch(() => {});
+    this.mandado = '';
   }
   async desconectar(): Promise<void> {
+    if (this.datos.correo?.length) await this.elegirCorreo([]);
     this.turno++;
     await this.enMarcha?.catch(() => {});
     await this.cambiar(() => ({ fuente: null, cursor: null, revisado: null }));
+  }
+
+  /** El período en curso y el anterior de cada frecuencia, con los mismos números de los reportes. */
+  private totales(frecuencias: Frecuencia[], hoy: string): Totales[] {
+    return frecuencias.flatMap((frecuencia) => {
+      const p = PERIODO[frecuencia], ahora = tramo(p, hoy);
+      return [ahora, vecino(p, ahora, -1)].map((t): Totales => {
+        // El correo sale con el período cerrado: se compara con el anterior completo.
+        const r = this.reporte(p, t, sumarDias(t.hasta, 1));
+        return {
+          frecuencia, desde: t.desde, hasta: t.hasta, gasto: r.gasto, gastoAnterior: r.gastoAnterior, tarjetas: r.tarjetas, efectivo: r.efectivo,
+          entreCuentas: r.entreCuentas, pagosTarjeta: r.pagosTarjeta, entradas: r.entradas, porRevisar: r.porRevisar,
+          comercios: r.porComercio.slice(0, 5).map(({ nombre, centavos }) => ({ nombre, centavos })),
+        };
+      });
+    });
+  }
+  /** Primero se arregla el programa de Gmail y solo después se guarda: así la pantalla dice lo que de verdad pasa. */
+  async elegirCorreo(frecuencias: Frecuencia[], hoy = hoyEcuador()): Promise<void> {
+    const { fuente } = this.datos;
+    if (!fuente) throw new Error('Primero conecta tu Gmail.');
+    try { await this.programar(fuente, frecuencias, this.totales(frecuencias, hoy)); } catch (e) {
+      // Si el programa ya no existe o cambió su clave, no hay nada que apagar.
+      if (frecuencias.length || !['direccion', 'clave', 'version'].includes((e as { codigo?: string }).codigo ?? '')) throw e;
+    }
+    this.mandado = '';
+    this.fallaCorreo = null;
+    await this.cambiar(() => ({ correo: frecuencias }));
+  }
+  async probarCorreo(hoy = hoyEcuador()): Promise<void> {
+    const { fuente, correo } = this.datos;
+    if (!fuente || !correo?.length) throw new Error('Primero elige cada cuánto quieres el reporte.');
+    await this.programar(fuente, correo, this.totales(correo, hoy), true);
+  }
+  /** Después de cada revisión. Si falla, los avisos ya quedaron guardados y se intenta la próxima vez. */
+  async actualizarCorreo(hoy = hoyEcuador()): Promise<void> {
+    const { fuente, correo } = this.datos;
+    if (!fuente || !correo?.length || this.cerrado) return;
+    const t = this.totales(correo, hoy), nuevo = JSON.stringify(t);
+    if (nuevo === this.mandado) return;
+    try { await this.programar(fuente, correo, t); this.mandado = nuevo; this.fallaCorreo = null; } catch (e) { this.fallaCorreo = (e as Error).message; }
+    for (const f of this.oyentes) f();
   }
 
   /** Dos pedidos a la vez comparten la misma revisión. */

@@ -1,6 +1,7 @@
 /**
  * Entrega a la app los avisos de los bancos que llegan a este Gmail.
- * Vive en la cuenta de cada persona. Solo puede leer: no envía, cambia ni borra correos.
+ * Vive en la cuenta de cada persona. Lee correos y puede dejar un reporte en este mismo buzón.
+ * No puede enviar correos a nadie, ni cambiar o borrar los que hay.
  * La app del teléfono lo llama con la clave; sin la clave correcta no mira el correo.
  *
  *   preparar()       crea la clave, la muestra y cuenta los avisos de los últimos 30 días.
@@ -27,6 +28,8 @@ var MAXIMO_AVISOS = 40;
 var MAXIMO_LETRAS = 1500000;
 
 function preparar() {
+  // Google deja aceptar solo algunos permisos: si falta uno, lo vuelve a pedir aquí.
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   var props = PropertiesService.getScriptProperties();
   if (!props.getProperty('CLAVE')) props.setProperty('CLAVE', nuevaClave_());
   var cuenta = contar_();
@@ -44,14 +47,16 @@ function cambiarClave() {
 /** Recibe {clave, cursor, desde} y responde {avisos, cursor, faltan}. La clave va en el cuerpo, nunca en la dirección. */
 function doPost(e) {
   // Siempre responde JSON: si el programa se cae, el navegador solo ve un bloqueo y no la causa.
+  var pedido;
   try {
-    var pedido = JSON.parse(e.postData.contents);
+    pedido = JSON.parse(e.postData.contents);
     var clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
     if (!clave || !pedido || pedido.clave !== clave) return responder_({ error: 'clave' });
+    if (pedido.accion === 'reportes') return responder_(programar_(pedido));
     return responder_(pagina_(pedido.cursor, pedido.desde));
   } catch (error) {
     console.error(error);
-    return responder_({ error: 'programa' });
+    return responder_({ error: pedido && pedido.accion === 'reportes' ? 'reportes' : 'programa' });
   }
 }
 
@@ -180,4 +185,143 @@ function nuevaClave_() {
 
 function responder_(datos) {
   return ContentService.createTextOutput(JSON.stringify(datos)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- Reportes por correo ----------
+// La app manda solo totales. Aquí se guarda el último de cada período y, cuando el período cierra, se deja en este buzón.
+
+var FRECUENCIAS = { semanal: 'semana', mensual: 'mes', trimestral: 'trimestre', anual: 'año' };
+var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** Recibe {frecuencias, reportes, probar}. Sin frecuencias, apaga los reportes y borra lo guardado. */
+function programar_(pedido) {
+  var props = PropertiesService.getScriptProperties();
+  var elegidas = Object.keys(FRECUENCIAS).filter(function (f) { return (pedido.frecuencias || []).indexOf(f) >= 0; });
+  var reportes = (pedido.reportes || []).slice(0, 8).map(limpiar_);
+
+  Object.keys(FRECUENCIAS).forEach(function (f) {
+    if (elegidas.indexOf(f) < 0) olvidar_(props, f, null);
+    // Al encenderlo, el primero llega cuando cierre el período en curso.
+    else if (!props.getProperty('ENVIADO_' + f)) props.setProperty('ENVIADO_' + f, cerrado_(f, hoy_()).desde);
+  });
+  reportes.forEach(function (r) {
+    if (elegidas.indexOf(r.frecuencia) >= 0) props.setProperty('REPORTE_' + r.frecuencia + '_' + r.desde, JSON.stringify(r));
+  });
+
+  var relojes = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'dejarReportes'; });
+  if (elegidas.length && !relojes.length) ScriptApp.newTrigger('dejarReportes').timeBased().everyDays(1).atHour(7).create();
+  if (!elegidas.length) relojes.forEach(function (t) { ScriptApp.deleteTrigger(t); });
+
+  if (pedido.probar && reportes.length) dejar_(reportes[0], true);
+  return { reportes: elegidas };
+}
+
+/** Corre sola cada mañana. Si un día falla, al siguiente deja lo que faltó. */
+function dejarReportes() {
+  var props = PropertiesService.getScriptProperties();
+  Object.keys(FRECUENCIAS).forEach(function (f) {
+    var enviado = props.getProperty('ENVIADO_' + f), t = cerrado_(f, hoy_());
+    if (!enviado || enviado >= t.desde) return;
+    var r = props.getProperty('REPORTE_' + f + '_' + t.desde);
+    dejar_(r ? JSON.parse(r) : { frecuencia: f, desde: t.desde, hasta: t.hasta, vacio: true }, false);
+    props.setProperty('ENVIADO_' + f, t.desde);
+    olvidar_(props, f, t.desde);
+  });
+}
+
+/** Borra los totales guardados hasta esa fecha; con null, todo lo de esa frecuencia. */
+function olvidar_(props, f, hasta) {
+  var inicio = 'REPORTE_' + f + '_';
+  props.getKeys().forEach(function (k) {
+    if (k.indexOf(inicio) === 0 && (!hasta || k.slice(inicio.length) <= hasta)) props.deleteProperty(k);
+  });
+  if (!hasta) props.deleteProperty('ENVIADO_' + f);
+}
+
+/** Acepta solo números, fechas y nombres cortos: quien tenga la clave no puede dejar aquí un mensaje cualquiera. */
+function limpiar_(r) {
+  var fecha = function (s) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error('Fecha no válida.'); return s; };
+  var monto = function (n) { if (typeof n !== 'number' || !isFinite(n)) throw new Error('Monto no válido.'); return Math.round(n); };
+  if (!FRECUENCIAS.hasOwnProperty(r.frecuencia)) throw new Error('Frecuencia no válida.');
+  var limpio = { frecuencia: r.frecuencia, desde: fecha(r.desde), hasta: fecha(r.hasta), guardado: hoy_() };
+  ['gasto', 'tarjetas', 'efectivo', 'entreCuentas', 'pagosTarjeta', 'entradas', 'porRevisar'].forEach(function (k) { limpio[k] = monto(r[k]); });
+  limpio.gastoAnterior = r.gastoAnterior === null || r.gastoAnterior === undefined ? null : monto(r.gastoAnterior);
+  limpio.comercios = (r.comercios || []).slice(0, 5).map(function (c) {
+    return { nombre: String(c.nombre).replace(/https?:|www\.|[\/<>]/gi, ' ').slice(0, 40), centavos: monto(c.centavos) };
+  });
+  return limpio;
+}
+
+function hoy_() {
+  return Utilities.formatDate(new Date(), 'America/Guayaquil', 'yyyy-MM-dd');
+}
+
+/** El último período ya terminado. La semana va de lunes a domingo. */
+function cerrado_(f, hoy) {
+  var p = hoy.split('-').map(Number), anio = p[0], mes = p[1] - 1;
+  var texto = function (n) { return new Date(n).toISOString().slice(0, 10); };
+  if (f === 'semanal') {
+    var lunes = Date.UTC(anio, mes, p[2]);
+    lunes -= ((new Date(lunes).getUTCDay() + 6) % 7) * DIA;
+    return { desde: texto(lunes - 7 * DIA), hasta: texto(lunes - DIA) };
+  }
+  var largo = f === 'mensual' ? 1 : f === 'trimestral' ? 3 : 12;
+  var inicio = Math.floor(mes / largo) * largo;
+  return { desde: texto(Date.UTC(anio, inicio - largo, 1)), hasta: texto(Date.UTC(anio, inicio, 0)) };
+}
+
+/** Agrega el reporte a este buzón. No es un envío: el permiso no alcanza para escribirle a nadie más. */
+function dejar_(r, prueba) {
+  var yo = Gmail.Users.getProfile('me').emailAddress;
+  var asunto = (prueba ? 'Prueba: ' : '') + 'Mis gastos, ' + nombre_(r);
+  var crudo = [
+    'From: Mis gastos <' + yo + '>', 'To: ' + yo,
+    'Subject: =?UTF-8?B?' + Utilities.base64Encode(asunto, Utilities.Charset.UTF_8) + '?=',
+    'MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '',
+    Utilities.base64Encode(html_(r), Utilities.Charset.UTF_8),
+  ].join('\r\n');
+  Gmail.Users.Messages.insert({ labelIds: ['INBOX', 'UNREAD'], raw: Utilities.base64EncodeWebSafe(crudo, Utilities.Charset.UTF_8) }, 'me');
+}
+
+function nombre_(r) {
+  var d = r.desde.split('-').map(Number);
+  if (r.frecuencia === 'mensual') return MESES[d[1] - 1] + ' de ' + d[0];
+  if (r.frecuencia === 'trimestral') return MESES[d[1] - 1] + ' a ' + MESES[d[1] + 1] + ' de ' + d[0];
+  if (r.frecuencia === 'anual') return 'año ' + d[0];
+  return 'semana del ' + dia_(r.desde) + ' al ' + dia_(r.hasta);
+}
+
+function dia_(f) {
+  var d = f.split('-').map(Number);
+  return d[2] + ' de ' + MESES[d[1] - 1];
+}
+
+function dinero_(c) {
+  var n = Math.abs(c), entero = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+$)/g, '.');
+  return (c < 0 ? '-' : '') + '$' + entero + ',' + ('0' + (n % 100)).slice(-2);
+}
+
+function html_(r) {
+  var seguro = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var parrafo = function (s) { return '<p style="margin:0 0 16px">' + s + '</p>'; };
+  var tabla = function (filas) {
+    return '<table style="width:100%;border-collapse:collapse;margin:0 0 24px">' + filas.map(function (f) {
+      return '<tr><td style="padding:8px 0;border-bottom:1px solid #ddd">' + seguro(f[0]) + '</td><td style="padding:8px 0;border-bottom:1px solid #ddd;text-align:right">' + dinero_(f[1]) + '</td></tr>';
+    }).join('') + '</table>';
+  };
+  var cuerpo = '<h1 style="font-size:20px;margin:0 0 16px">' + seguro('Tu ' + (r.frecuencia === 'anual' ? nombre_(r) : r.frecuencia === 'semanal' ? nombre_(r) : FRECUENCIAS[r.frecuencia] + ': ' + nombre_(r))) + '</h1>';
+  if (r.vacio) {
+    cuerpo += parrafo('No abriste la app en ese período, así que no hay totales que mostrar. Ábrela para ponerla al día.');
+  } else {
+    cuerpo += '<p style="font-size:32px;font-weight:bold;margin:0">' + dinero_(r.gasto) + '</p>' + parrafo('Total gastado');
+    if (r.guardado <= r.hasta) cuerpo += parrafo('Incluye datos hasta el ' + dia_(r.guardado) + ', la última vez que se actualizó la app.');
+    if (r.gastoAnterior !== null) {
+      var d = r.gasto - r.gastoAnterior;
+      cuerpo += parrafo(d === 0 ? 'Lo mismo que en el período anterior.' : dinero_(Math.abs(d)) + (d > 0 ? ' más' : ' menos') + ' que en el período anterior.');
+    }
+    cuerpo += tabla([['Con tarjeta', r.tarjetas], ['En efectivo', r.efectivo], ['Dinero que recibiste', r.entradas], ['Entre tus cuentas (no es gasto)', r.entreCuentas], ['Pagos de tarjetas (no es gasto)', r.pagosTarjeta]]);
+    if (r.comercios.length) cuerpo += '<h2 style="font-size:16px;margin:0 0 8px">Donde más gastaste</h2>' + tabla(r.comercios.map(function (c) { return [c.nombre, c.centavos]; }));
+    if (r.porRevisar > 0) cuerpo += parrafo(r.porRevisar === 1 ? 'Hay 1 movimiento por revisar en la app.' : 'Hay ' + r.porRevisar + ' movimientos por revisar en la app.');
+  }
+  return '<div style="font-family:sans-serif;font-size:15px;color:#222;max-width:480px;margin:0 auto;padding:16px">' + cuerpo + '</div>';
 }

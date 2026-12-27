@@ -3,11 +3,14 @@ import { View } from 'react-native';
 import { fechaCorta, hoyEcuador, sumarDias } from '../nucleo/fechas';
 import { nombreCara, puedeCara } from './cara';
 import { compartir, esApk } from './navegador';
-import { Aviso, Boton, Campo, Hoja, Opciones, Pantalla, Seccion, Texto } from './piezas';
+import { Aviso, Boton, Campo, Hoja, Opciones, Varias, Pantalla, Seccion, Texto } from './piezas';
 import { DEMO, activarCara, borrarTodo, cambiarContrasena, copia, entrada, motor, quitarCara } from './telefono';
+import type { Frecuencia } from '../../lector-avisos/src/reportes';
 import { useTema } from './tema';
 
+const CADA = [['semanal', 'Cada semana'], ['mensual', 'Cada mes'], ['trimestral', 'Cada trimestre'], ['anual', 'Cada año']] as const;
 const DESDE = [['30', '1 mes'], ['90', '3 meses'], ['365', '1 año'], ['1095', '3 años']] as const;
+const CERCA = ['correo', 'prueba', 'copia', 'cara', 'guardar'];
 type Abierta = 'gmail' | 'contrasena' | 'borrar' | null;
 function cuando(iso: string): string {
   const n = Date.parse(iso);
@@ -18,26 +21,28 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
   const c = useTema(), yo = motor().yo();
   const [nombre, ponNombre] = useState(yo.nombre), [cuentas, ponCuentas] = useState(yo.cuentasPropias.join(', '));
   const [hace, ponHace] = useState<(typeof DESDE)[number][0]>('90'), [abierta, abrir] = useState<Abierta>(null), [a, ponA] = useState(''), [b, ponB] = useState('');
-  const [error, ponError] = useState<string | null>(null), [hecho, ponHecho] = useState<string | null>(null), [ocupado, ocupar] = useState<string | null>(null);
+  const [error, ponError] = useState<string | null>(null), [hecho, ponHecho] = useState<string | null>(null), [ocupado, ocupar] = useState<string | null>(null), [ultimo, recordar] = useState<string | null>(null);
 
+  const [cada, ponCada] = useState<Frecuencia[]>(yo.correo), cambio = cada.length !== yo.correo.length || cada.some((x) => !yo.correo.includes(x));
   const [cara, ponCara] = useState<'no' | 'apagada' | 'activa'>('no');
   const mirarCara = async () => ponCara(DEMO || !(await puedeCara()) ? 'no' : (await entrada.conCara()) ? 'activa' : 'apagada');
   useEffect(() => { mirarCara().catch(() => {}); }, []);
 
   const hacer = async (que: string, f: () => Promise<string | void>) => {
-    ocupar(que); ponError(null); ponHecho(null);
+    ocupar(que); recordar(que); ponError(null); ponHecho(null);
     try { const m = await f(); if (m) ponHecho(m); } catch (e) { ponError((e as Error).message); }
     ocupar(null);
   };
   const ver = (x: Abierta) => { ponError(null); ponHecho(null); ponA(''); ponB(''); abrir(x); };
   const mal = error ? <Aviso error>{error}</Aviso> : null;
+  // La página es larga: el resultado se ve junto al botón que se tocó.
+  const resultado = abierta ? null : error ? mal : hecho ? <Texto fuerte color={c.entra}>{hecho}</Texto> : null;
   return (
     <Pantalla cabecera={<>
       <Texto talla="titulo" fuerte color={c.sobreCampo} accessibilityRole="header">Mi cuenta</Texto>
       <Texto color={c.sobreCampo2}>Tus datos están solo en este teléfono, cifrados.</Texto>
     </>}>
-      {abierta ? null : mal}
-      {hecho && !abierta ? <Texto fuerte color={c.entra}>{hecho}</Texto> : null}
+      {ultimo && CERCA.includes(ultimo) ? null : resultado}
       <Seccion titulo="Avisos de mis bancos">
         <Texto suave>{!yo.gmail.conectado ? 'Tu Gmail todavía no está conectado.' : yo.gmail.revisado ? `Última revisión: ${cuando(yo.gmail.revisado)}.` : 'Todavía no se revisa.'}</Texto>
         {yo.gmail.leidos !== null ? <Aviso>{`Trayendo tus movimientos: ${yo.gmail.leidos} hasta ahora. Deja la app abierta.`}</Aviso> : null}
@@ -56,7 +61,17 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
           await motor().cambiarYo(nombre, cuentas.split(/[,;\s]+/).filter(Boolean));
           return 'Guardado.';
         })}>Guardar</Boton>
+        {ultimo === 'guardar' ? resultado : null}
       </Seccion>
+      {yo.gmail.conectado && !DEMO ? <Seccion titulo="Reporte por correo">
+        <Texto suave>Elige cada cuánto quieres recibirlo. Llega a tu mismo Gmail cuando termina cada período, con los datos hasta la última vez que abriste la app.</Texto>
+        <Varias lista={CADA} valor={cada} onCambio={ponCada} />
+        <Texto talla="nota" suave>Del teléfono solo salen los totales y los cinco comercios donde más gastaste. Se guardan en tu cuenta de Google.</Texto>
+        {yo.fallaCorreo ? <Aviso error>{yo.fallaCorreo}</Aviso> : null}
+        {cambio ? <Boton ocupado={ocupado === 'correo'} onPress={() => hacer('correo', async () => { await motor().elegirCorreo(cada); return cada.length ? 'Reporte por correo activado.' : 'Reporte por correo apagado.'; })}>{cada.length ? 'Activar' : 'Apagar'}</Boton>
+          : yo.correo.length ? <Boton segundo ocupado={ocupado === 'prueba'} onPress={() => hacer('prueba', async () => { await motor().probarCorreo(); return 'Prueba enviada. Revisa tu Gmail.'; })}>Enviarme una prueba</Boton> : null}
+        {ultimo === 'correo' || ultimo === 'prueba' ? resultado : null}
+      </Seccion> : null}
       <Seccion titulo="Copia de seguridad">
         <Texto suave>Si pierdes el teléfono o borras la app, la copia recupera tus datos y correcciones. Se abre con tu contraseña actual. Los gastos en efectivo que anotas no están en tu Gmail: solo se recuperan con una copia.</Texto>
         {yo.sinCopia ? <Texto fuerte>{yo.sinCopia === 1 ? 'Hay 1 gasto anotado que no está en tu última copia.' : `Hay ${yo.sinCopia} gastos anotados que no están en tu última copia.`}</Texto> : null}
@@ -66,12 +81,14 @@ export function MiCuenta({ onSalir, revisar, falla }: { onSalir: () => void; rev
           await motor().copiaHecha(hecha);
           return 'Copia lista.';
         })}>Guardar una copia</Boton>
+        {ultimo === 'copia' ? resultado : null}
       </Seccion>
       <Seccion titulo="Seguridad">
         {cara === 'apagada' ? <>
           <Texto suave>{`Con ${nombreCara()} entras sin escribir la contraseña.${esApk() ? '' : ' Quien sepa el código de tu teléfono también podría entrar.'}`}</Texto>
           <Boton segundo ocupado={ocupado === 'cara'} onPress={() => hacer('cara', async () => { await activarCara(); await mirarCara(); return `Listo: ya puedes entrar con ${nombreCara()}. Guarda bien tu contraseña, la vas a necesitar para abrir tus copias.`; })}>{`Entrar con ${nombreCara()}`}</Boton>
         </> : cara === 'activa' ? <Boton segundo ocupado={ocupado === 'cara'} onPress={() => hacer('cara', async () => { await quitarCara(); await mirarCara(); return 'Ahora solo se entra con la contraseña.'; })}>{`Dejar de usar ${nombreCara()}`}</Boton> : null}
+        {ultimo === 'cara' ? resultado : null}
         <Boton segundo onPress={() => ver('contrasena')}>Cambiar mi contraseña</Boton>
         <Boton segundo onPress={() => { entrada.salir(); onSalir(); }}>Salir</Boton>
         <Boton segundo onPress={() => ver('borrar')}>Borrar mis datos</Boton>

@@ -81,7 +81,7 @@ export function Resumen({ filas }: { filas: [string, number, string?][] }) {
   );
 }
 
-const ANTES: Record<Periodo, string> = { dia: 'el día anterior', mes: 'el mes anterior', trimestre: 'el trimestre anterior', anio: 'el año anterior', rango: 'los días previos' };
+const ANTES: Record<Periodo, string> = { dia: 'el día anterior', semana: 'la semana anterior', mes: 'el mes anterior', trimestre: 'el trimestre anterior', anio: 'el año anterior', rango: 'los días previos' };
 export function compara(ahora: number, antes: number | null, p: Periodo, enCurso: boolean): string {
   const tramo = enCurso ? `${ANTES[p]} a la misma fecha` : ANTES[p];
   if (antes === null) return `Todavía no hay datos completos de ${ANTES[p]}`.replace('de el ', 'del ');

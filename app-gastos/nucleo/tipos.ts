@@ -1,4 +1,5 @@
 import type { Entidad, Tipo } from '../../lector-avisos/src/lector.ts';
+import type { Frecuencia } from '../../lector-avisos/src/reportes.ts';
 import type { Flujo } from '../../lector-avisos/src/conciliar.ts';
 export type { Entidad, Flujo, Tipo };
 
@@ -56,6 +57,9 @@ export interface Yo {
   cuentasPropias: string[];
   gmail: { conectado: boolean; revisado: string | null; ultimoAviso: string | null; leidos: number | null };
   sinLeer: { de: string; asunto: string; recibido: string }[];
+  /** Cada cuánto llega el reporte a su Gmail; vacío si está apagado. */
+  correo: Frecuencia[];
+  fallaCorreo: string | null;
   /** Gastos anotados a mano que no están en la última copia de seguridad. */
   sinCopia: number;
 }

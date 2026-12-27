@@ -35,6 +35,8 @@ El APK necesita Node 24, Java 21, el SDK de Android (`ANDROID_HOME`) y la firma 
 - Face ID o huella (`src/cara.ts`): el teléfono entrega un secreto solo tras reconocer a la persona, y con él se descifra la llave de los datos. En la web es una llave de acceso con la extensión PRF (iOS 18 o mayor); en el APK, una llave del almacén de Android que se anula si se registra otra huella (`Huella.java`). La contraseña siempre sirve, y es la que abre las copias.
 - La copia de seguridad es el mismo archivo cifrado. Sin copia, los movimientos se vuelven a leer desde Gmail, pero se pierden las correcciones y los gastos anotados a mano. La app avisa cuando hay anotados sin copia.
 - Un retiro del cajero cuenta como gasto. Cada gasto en efectivo que se anota se descuenta del retiro más reciente de los últimos 31 días (`nucleo/efectivo.ts`): el gasto pasa al día en que se hizo y no se suma dos veces.
+- El Excel se arma dentro del teléfono, sin bibliotecas (`nucleo/excel.ts`), y la vista previa usa el mismo libro. No va cifrado; la app lo dice.
+- Reporte por correo: después de cada revisión se mandan solo los totales al programa de Gmail (`../lector-avisos/src/reportes.ts`), que deja el reporte en el buzón de la persona al cerrar cada período.
 - La página solo puede hablar con Google Apps Script (política CSP en `armar.mjs`).
 - En iPhone, Safari y la app de la pantalla de inicio guardan por separado; por eso en Safari solo se muestran los pasos para instalarla.
 - iOS puede borrar datos de una app web si falta espacio. La app pide guardado persistente, pero iOS no lo garantiza.
@@ -42,5 +44,5 @@ El APK necesita Node 24, Java 21, el SDK de Android (`ANDROID_HOME`) y la firma 
 
 ## Falta
 
-- Probar en un Android.
+- Probar en un Android físico.
 - Lector de estados de cuenta en PDF.

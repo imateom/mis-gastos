@@ -36,18 +36,33 @@ El pedido es un POST de texto simple que sigue la redirección de Google. No hay
 1. Entrar a https://script.google.com con la cuenta que recibe los avisos y crear un proyecto.
 2. En Configuración del proyecto, activar "Mostrar el archivo de manifiesto appsscript.json en el editor".
 3. Reemplazar `Código.gs` y `appsscript.json` por los de la carpeta `gmail/` y guardar.
-4. Elegir la función `preparar` y pulsar Ejecutar. Google pide permiso y avisa que la app no está verificada, porque el script es propio. El registro muestra la clave y cuántos avisos hay por remitente. Todos deben decir `dmarc=pass`: la app no guarda los que Gmail no confirma.
+4. Elegir la función `preparar` y pulsar Ejecutar. Google pide permiso (hay que marcar todas las casillas) y avisa que la app no está verificada, porque el script es propio. El registro muestra la clave y cuántos avisos hay por remitente. Todos deben decir `dmarc=pass`: la app no guarda los que Gmail no confirma.
 5. Implementar > Nueva implementación > Aplicación web. Ejecutar como: "Yo". Acceso: "Cualquier usuario", sin exigir cuenta de Google.
 6. Copiar la dirección que termina en `/exec` y la clave, y escribirlas en la app.
 
-Si se cambia el código, hay que publicarlo otra vez: Implementar > Gestionar implementaciones > Editar > Versión nueva. Así la dirección no cambia.
+### Actualizar un script ya instalado
+
+1. Reemplazar los dos archivos por los nuevos y guardar.
+2. Ejecutar `preparar` antes de publicar. Si hay permisos nuevos, Google los pide aquí. La clave no cambia.
+3. Implementar > Gestionar implementaciones > Editar > Versión nueva > Implementar. Así la dirección no cambia; con "Nueva implementación" sí cambiaría.
 
 ### La clave
 
-La dirección acepta llamadas de cualquiera, porque el teléfono no inicia sesión en Google. Lo que protege los avisos es la clave, de 64 caracteres al azar: sin ella el script no mira el correo. Quien la tenga, junto con la dirección, puede leer los avisos de los bancos, incluso los antiguos. No puede leer otros correos, escribir ni mover dinero.
+La dirección acepta llamadas de cualquiera, porque el teléfono no inicia sesión en Google. Lo que protege los avisos es la clave, de 64 caracteres al azar: sin ella el script no mira el correo. Quien la tenga, junto con la dirección, puede leer los avisos de los bancos, incluso los antiguos. No puede leer otros correos, enviar mensajes ni mover dinero. También podría dejar en ese buzón un reporte con totales falsos, pero no un texto cualquiera ni enlaces.
 
 - En Android va en el almacén seguro del sistema. En una app web de iPhone no existe ese almacén: conviene cifrarla con el PIN de la app.
 - Si se pierde un teléfono, `cambiarClave` deja sin efecto la anterior de inmediato.
+
+## Reportes por correo
+
+`programarReportes({ direccion, clave }, frecuencias, totales, probar?)` de `src/reportes.ts` guarda los totales en el script de la persona. Cuando el período cierra, el script deja el reporte en su propio buzón, entre las 7 y las 8 de la mañana.
+
+- Llamarla después de cada revisión, con el período en curso y el anterior de cada frecuencia elegida: `semanal` (de lunes a domingo), `mensual`, `trimestral` y `anual`.
+- Solo salen del teléfono los totales y los cinco comercios con más gasto. Se borran del script al entregar el reporte.
+- Si la app no se abrió hasta el final, el correo dice hasta qué día tiene datos. Si no se abrió en todo el período, lo avisa.
+- La lista de frecuencias reemplaza a la anterior. Vacía, apaga los reportes y borra lo guardado.
+- `ErrorAlRecoger` con código `version`: el script instalado es anterior y hay que actualizarlo.
+- Permisos: `gmail.insert` solo agrega mensajes al propio buzón, no envía a nadie. `script.scriptapp` permite correr con horario.
 
 ## Por qué un script y no conectar Gmail a la app
 
@@ -61,6 +76,8 @@ La dirección acepta llamadas de cualquiera, porque el teléfono no inicia sesi�
 
 - Instalar el script en un Gmail real y recoger avisos desde un Android y un iPhone. Las pruebas usan un Google simulado, y el permiso CORS de Google se conoce por la experiencia de otros, no por su documentación oficial.
 - Confirmar `dmarc=pass` en JEP, Diners y Titanium con `preparar`.
+- Probar los reportes por correo en un Gmail real: solo se han probado con uno simulado.
+- Ver si Google vuelve a pedir el permiso a los 7 días. Una persona lo reporta en un script publicado para cualquiera, sin causa conocida: https://groups.google.com/g/google-apps-script-community/c/As8mYXRvXpE
 - Lector de estados de cuenta en PDF.
 - Otras entidades, si algún familiar las usa.
 
