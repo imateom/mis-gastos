@@ -1,5 +1,8 @@
 import { centavos, fechaHora, normalizar } from './texto.ts';
 
+/** Súbela cuando un cambio altere lo que se saca de un aviso: la app vuelve a leer los que ya guardó. */
+export const VERSION_LECTOR = 2;
+
 export type Entidad = 'jep' | 'pichincha' | 'diners' | 'titanium' | 'jardin_azuayo';
 export type Tipo =
   | 'compra' | 'retiro' | 'transferencia' | 'pago_servicio' | 'cargo' | 'cobro'
@@ -65,6 +68,12 @@ function limpia(s: string | undefined | null): string | null {
   return r === '' ? null : r;
 }
 
+/** Un nombre o un concepto más largo que esto es texto del correo que se coló: mejor dejarlo vacío. */
+const LARGO_MAXIMO = 120;
+const corto = (s: string | null | undefined): string | null => (s && s.length <= LARGO_MAXIMO ? s : null);
+const parteCorta = (p: Parte | null | undefined): Parte | null =>
+  p ? { nombre: corto(p.nombre), cuenta: p.cuenta, entidad: corto(p.entidad) } : null;
+
 type Datos = Partial<Movimiento> & { monto: string | undefined; cuando: string | undefined; costo?: string };
 
 function arma(entidad: Entidad, plantilla: string, tipo: Tipo, d: Datos): Lectura {
@@ -78,9 +87,9 @@ function arma(entidad: Entidad, plantilla: string, tipo: Tipo, d: Datos): Lectur
       entidad, plantilla, tipo, centavos: c,
       costoCentavos: d.costo ? (centavos(d.costo) ?? 0) : 0,
       fecha: f.fecha, hora: f.hora,
-      comercio: d.comercio ?? null, cuenta: d.cuenta ?? null,
-      origen: d.origen ?? null, destino: d.destino ?? null,
-      referencia: d.referencia ?? null, concepto: d.concepto ?? null,
+      comercio: corto(d.comercio), cuenta: d.cuenta ?? null,
+      origen: parteCorta(d.origen), destino: parteCorta(d.destino),
+      referencia: d.referencia ?? null, concepto: corto(d.concepto),
     },
   };
 }
@@ -243,7 +252,7 @@ function jardinAzuayo(asunto: string, t: string): Lectura | null {
       referencia: busca(t, String.raw`Número de comprobante:\s*(\d+)`)?.[1] ?? null,
       concepto: limpia(busca(t, String.raw`Observación:\s*(.*?)\s*(?:Fecha y hora|Cuenta de origen):`)?.[1]),
       origen: parte('origen', 'Propietario cuenta origen', String.raw`(?:-{5,}|Cuenta destino:)`),
-      destino: parte('destino', String.raw`Beneficiario cta\. destino`, String.raw`(?:-{5,}|Monto de la|Si usted|$)`),
+      destino: parte('destino', String.raw`Beneficiario cta\. destino`, String.raw`(?:-{5,}|Monto de la|Dispositivo:|Transacción:|Producto:|Número de comprobante:|Conocedor de las penas|Si usted|$)`),
     });
   }
   return null;

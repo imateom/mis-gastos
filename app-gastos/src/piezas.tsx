@@ -101,7 +101,7 @@ export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; 
         <Pressable accessibilityLabel="Cerrar" onPress={onCerrar} style={[StyleSheet.absoluteFill, { backgroundColor: '#0008' }]} />
         <View style={[s.hoja, { backgroundColor: c.fondo, paddingBottom: m.bottom + 20 }]}>
           <View style={s.fila}>
-            <Texto talla="sub" fuerte style={{ flex: 1 }}>{titulo}</Texto>
+            <Texto talla="sub" fuerte numberOfLines={2} style={{ flex: 1 }}>{titulo}</Texto>
             <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCerrar} style={s.toque}><Icono n="cerrar" color={c.tinta} /></Pressable>
           </View>
           <ScrollView contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>

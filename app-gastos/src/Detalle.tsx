@@ -24,13 +24,6 @@ export function Detalle({ m, onCerrar }: { m: Vista | null; onCerrar: () => void
     <Hoja titulo={v?.titulo ?? ''} abierta={!!m} onCerrar={onCerrar}>
       {v ? <>
         <Texto talla="titulo" fuerte>{dinero(v.centavos)}</Texto>
-        <View style={{ gap: 8 }}>
-          {fila('Fecha', mayuscula(nombreDia(v.fecha)) + (v.hora ? `, ${v.hora.slice(0, 5)}` : ''))}
-          {fila('Cuenta o tarjeta', v.medio)}
-          {fila('Detalle', v.detalle)}
-          {fila('Costo de la operación', v.costoCentavos ? dinero(v.costoCentavos) : null)}
-          {fila('Avisos del banco', v.avisos > 1 ? `${v.avisos}, contados una sola vez` : null)}
-        </View>
         {v.flujo === 'anulado' ? <Texto suave>Este movimiento se anuló y no suma.</Texto> : (
           <View style={{ gap: 10 }}>
             <Texto fuerte>{v.flujo === 'revisar' ? '¿Qué fue este movimiento?' : 'Cuenta como'}</Texto>
@@ -39,6 +32,14 @@ export function Detalle({ m, onCerrar }: { m: Vista | null; onCerrar: () => void
           </View>
         )}
         {error ? <Aviso error>{error}</Aviso> : null}
+        <View style={{ gap: 8 }}>
+          {fila('Nombre', v.titulo.length > 40 ? v.titulo : null)}
+          {fila('Fecha', mayuscula(nombreDia(v.fecha)) + (v.hora ? `, ${v.hora.slice(0, 5)}` : ''))}
+          {fila('Cuenta o tarjeta', v.medio)}
+          {fila('Detalle', v.detalle)}
+          {fila('Costo de la operación', v.costoCentavos ? dinero(v.costoCentavos) : null)}
+          {fila('Avisos del banco', v.avisos > 1 ? `${v.avisos}, contados una sola vez` : null)}
+        </View>
       </> : null}
     </Hoja>
   );

@@ -40,3 +40,15 @@ export const jepViajes = [jepViaje('17:17', '4.28'), jepViaje('18:51', '4.28'), 
 export const jepReverso = { de: JEP_C, asunto: 'Reverso de consumo', texto: `LA COOPERATIVA JEP LE INFORMA\n\n| Estimado(a) : * ${YO} * |\n| *Cooperativa JEP* informa que se ha realizado un REVERSO por un consumo de USD 4.28, 11/12/2026 19:27 en DLC VIAJES |\n| |\n| Usted puede revisar sus movimientos en su *JEPVirtual* |` };
 export const jepRenovacion = { de: JEP_C, asunto: 'RENOVACION SERVICIO ANUAL DE TARJETA DE DEBITO', texto: `| TARJETAS JEP informa que el *25/11/2026 03:02* se debitó *$2.09* de la cuenta de ahorros *406XXXXXX111* por renovación del servicio anual de tarjeta de débito. |` };
 export const jaPagosRecibida = { de: JA, asunto: 'COAC Jardín Azuayo - Movil - Pagos: Comprobante de transferencia', texto: `| Fecha: 2026-12-05 09:53:17 |\nUsted ha recibido una transferencia con éxito, confirme en el estado de cuenta.\n\n* *Observación:* Transferencia ctas de la cooperativa\n* *Cuenta de origen:* 22XXX22\n* *Tipo de cuenta origen:* Cta. de Ahorros\n* *Propietario Cuenta Origen:* LUIS PRUEBA GOMEZ\n* *Cuenta destino:* 33XXX03\n* *Tipo de cuenta destino:* Cta. de Ahorros\n* *Beneficiario cta. destino:* ANA MARIA PEREZ LOPEZ\n* *Monto de la transferencia:* 1.00\n\nConocedor de las penas` };
+
+/** Como llega de verdad: las secciones se separan con <hr>, que no deja guiones al pasar a texto. */
+export const jaMovilHtml = (destino: string) => {
+  const fila = (a: string, b: string) => `<tr><td align="left"><strong>${a}</strong></td>\r\n<td align="left">${b}</td></tr>`;
+  const raya = '<tr><td colspan="2"><hr></td></tr> <!-- Division entre secciones -->';
+  return `<p>Fecha: 2026-12-09 10:12:08</p><strong>Transacci&oacute;n Exitosa</strong><br>Su transferencia se ingres&oacute; con &eacute;xito.<table>${[
+    fila('Monto:', '7.40'), fila('Costo:', '0.36'), fila('Observaci&oacute;n:', 'Pago de prueba'), fila('Fecha y hora:', '09/12/2026 10:12:03'), raya,
+    fila('Cuenta origen:', '33XXX03'), fila('Propietario cuenta origen:', 'ANA MARIA PEREZ LOPEZ'), raya,
+    fila('Cuenta destino:', '55XXXXXX66'), fila('Beneficiario cta. destino:', destino), raya,
+    fila('Dispositivo:', 'Telefono'), fila('Transacci&oacute;n:', 'Transferencia'), fila('Producto:', 'Ahorro Vista'), fila('N&uacute;mero de comprobante:', '510000003'),
+  ].join('')}</table><br/><p>Conocedor de las penas de perjurio y de las disposiciones del Art. 1</p>Si usted no realiz&oacute; esta operaci&oacute;n`;
+};

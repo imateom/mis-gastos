@@ -1,7 +1,7 @@
 import type { Movimiento } from './lector.ts';
 
 export interface Persona {
-  /** Nombre completo como sale en los avisos; el orden no importa. */
+  /** Nombre como sale en los avisos; el orden no importa y puede faltar alguna palabra ("Ana Perez"). */
   nombres: string[];
   /** Últimos dígitos de cuentas propias donde el aviso no trae el nombre. */
   cuentasPropias?: string[];
@@ -25,7 +25,7 @@ function mismoNombre(a: string, b: string): boolean {
   return palabras(a).sort().join(' ') === palabras(b).sort().join(' ');
 }
 
-/** Acepta nombres abreviados como "Ana Perez L"; solo se usa en pagos de tarjeta. */
+/** Acepta nombres abreviados como "Ana Perez L". Pide al menos dos palabras y que todas estén en el completo. */
 function nombreAbreviado(corto: string, completo: string): boolean {
   const resto = palabras(completo);
   const p = palabras(corto).sort((x, y) => y.length - x.length);
@@ -109,7 +109,7 @@ export function conciliar<T extends Movimiento>(entrada: T[], persona: Persona):
   });
 
   const propio = (p: Movimiento['origen']) =>
-    !!p && ((!!p.nombre && persona.nombres.some((n) => mismoNombre(p.nombre!, n))) ||
+    !!p && ((!!p.nombre && persona.nombres.some((n) => mismoNombre(p.nombre!, n) || nombreAbreviado(n, p.nombre!))) ||
       !!persona.cuentasPropias?.some((c) => mismaCuenta(p.cuenta, c)));
 
   for (const g of grupos) {

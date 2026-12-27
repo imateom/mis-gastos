@@ -25,7 +25,9 @@ function medio(m: Movimiento): string {
 }
 
 export function vistas(movs: Guardado[], persona: Persona, correcciones: Map<string, Correccion>, t: Tramo): Vista[] {
-  return conciliar(movs, persona)
+  // De dos avisos repetidos se queda el primero: que sea el que la persona corrigió.
+  const orden = [...movs].sort((a, b) => Number(correcciones.has(b.id)) - Number(correcciones.has(a.id)));
+  return conciliar(orden, persona)
     .filter((g) => g.principal.fecha >= t.desde && g.principal.fecha <= t.hasta)
     .map((g): Vista => {
       const m = g.principal, todos = [m, ...g.respaldos];

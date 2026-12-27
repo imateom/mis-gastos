@@ -79,6 +79,44 @@ test('una corrección hecha mientras llegan avisos no se pierde', async () => {
   assert.equal(l.length, 4);
 });
 
+test('un lector mejorado corrige lo guardado una sola vez y conserva las correcciones', async () => {
+  const buzon = [compra, ej.dinersCompra, ej.titCompra, ej.jaPagos].map((x) => aviso(x));
+  let guardado = datosNuevos(ej.YO);
+  const guardar = async (d: Datos) => { guardado = structuredClone(d); };
+  const antes = new Motor(guardado, guardar, gmail(buzon).recoger);
+  await antes.conectar(FUENTE);
+  await antes.revisar();
+  const id = antes.movimientos(TRIMESTRE).find((x) => x.entidad === 'diners')!.id;
+  await antes.corregir(id, 'interno');
+  // Así quedaron los datos de un lector anterior: sin versión, con un nombre mal leído y un aviso que no supo leer.
+  const viejo = structuredClone(guardado), jep = buzon[0].id, sinLeer = buzon[2].id;
+  delete viejo.lector;
+  viejo.movimientos[jep].comercio = 'NOMBRE Y TODO LO DEMAS DEL CORREO';
+  delete viejo.movimientos[sinLeer];
+  viejo.sinLeer[sinLeer] = { de: 'x', asunto: 'x', recibido: '2026-12-01' };
+
+  let falla = true;
+  const g = gmail(buzon, () => { if (falla) { falla = false; throw new Error('sin internet'); } });
+  const m = new Motor(viejo, guardar, g.recoger);
+  await assert.rejects(m.revisar(), /sin internet/);
+  await m.revisar();
+  await m.revisar();
+  assert.deepEqual(g.pedidos, [null, null, '3', '4'], 'si falla lo repite; si sale bien, no vuelve a empezar');
+  assert.equal(g.desdes[1], Object.values(viejo.movimientos).map((x) => x.fecha).sort()[0]);
+  const l = m.movimientos(TRIMESTRE);
+  assert.equal(l.length, 4);
+  assert.equal(guardado.movimientos[jep].comercio, 'TIENDA DE PRUEBA');
+  assert.deepEqual(l.filter((x) => x.corregido).map((x) => [x.id, x.flujo]), [[id, 'interno']]);
+  assert.deepEqual(m.yo().sinLeer, []);
+});
+
+test('si dos avisos resultan ser el mismo, se conserva el que la persona corrigió', () => {
+  const d = datosDeEjemplo(HOY), [id, mov] = Object.entries(d.movimientos).find(([, x]) => x.tipo === 'compra' && x.fecha >= TRIMESTRE.desde)!;
+  d.movimientos = { a: { ...mov, referencia: '77' }, [id]: { ...mov, referencia: '77' } };
+  d.correcciones = { [id]: 'interno' };
+  assert.deepEqual(new Motor(d, async () => {}, nada).movimientos(TRIMESTRE).map((x) => [x.id, x.corregido]), [[id, true]]);
+});
+
 test('si no se puede guardar, no se muestra como hecho', async () => {
   const m = new Motor(datosNuevos('Ana Perez'), async () => { throw new Error('sin espacio'); }, nada);
   await assert.rejects(m.cambiarYo('Otro Nombre', []), /sin espacio/);

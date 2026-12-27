@@ -144,3 +144,25 @@ test('renovación de tarjeta JEP y transferencia recibida sin "Fecha y hora"', (
   igual(m, { tipo: 'transferencia', centavos: 100, fecha: '2026-12-05', hora: '09:53:17', destino: { nombre: 'ANA MARIA PEREZ LOPEZ', cuenta: '33XXX03', entidad: null } });
   assert.equal(conciliar([m], ana)[0].flujo, 'entrada');
 });
+
+test('Jardín Azuayo en HTML: el nombre del beneficiario termina donde empieza la sección siguiente', () => {
+  const lee = (destino: string) => mov({ ...x.jaMovil, texto: htmlATexto(x.jaMovilHtml(destino)) });
+  const m = lee('RUIZ SOTO LUIS');
+  igual(m, { centavos: 740, costoCentavos: 36, referencia: '510000003', concepto: 'Pago de prueba', origen: { nombre: 'ANA MARIA PEREZ LOPEZ', cuenta: '33XXX03', entidad: null },
+    destino: { nombre: 'RUIZ SOTO LUIS', cuenta: '55XXXXXX66', entidad: null } });
+  assert.equal(conciliar([m], ana)[0].flujo, 'salida');
+  assert.equal(conciliar([lee('ANA MARIA PEREZ LOPEZ')], ana)[0].flujo, 'interno', 'a una cuenta propia');
+});
+
+test('un nombre o concepto demasiado largo se deja vacío', () => {
+  const m = mov({ ...x.jaMovil, texto: x.jaMovil.texto.replace('Ahorro |', `${'palabra '.repeat(30)}|`) });
+  igual(m, { centavos: 2200, concepto: null });
+});
+
+test('quien escribe en la app solo un nombre y un apellido también es reconocido', () => {
+  const flujo = (o: string, d: string, nombre: string) => conciliar([mov(x.jepTransferencia(o, d))], { nombres: [nombre] })[0].flujo;
+  assert.equal(flujo('PEREZ LOPEZ ANA MARIA', 'RUIZ SOTO LUIS', 'Ana Pérez'), 'salida');
+  assert.equal(flujo('RUIZ SOTO LUIS', 'PEREZ LOPEZ ANA MARIA', 'Ana Pérez'), 'entrada');
+  assert.equal(flujo('PEREZ LOPEZ ANA MARIA', 'PEREZ LOPEZ JOSE', 'Ana Pérez'), 'salida', 'un familiar con los mismos apellidos es otra persona');
+  assert.equal(flujo('PEREZ LOPEZ ANA MARIA', 'RUIZ SOTO LUIS', 'Ana'), 'revisar', 'una sola palabra no alcanza');
+});
