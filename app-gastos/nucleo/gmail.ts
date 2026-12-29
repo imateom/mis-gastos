@@ -28,7 +28,7 @@ export async function pedirGmail<R>(ruta: string, permiso: string, pedir: typeof
     try {
       r = await pedir(BASE + ruta, { headers: { authorization: `Bearer ${permiso}` }, credentials: 'omit', signal: AbortSignal.timeout(LIMITE) });
       if (r.ok) return await r.json() as R;
-    } catch { throw new Error('No se pudo hablar con Google. Revisa tu conexión.'); }
+    } catch { throw Object.assign(new Error('No se pudo hablar con Google. Revisa tu conexión.'), { codigo: 'google' }); }
     if (r.status === 401) throw new FaltaPermiso();
     const falla = await r.text().catch(() => '');
     if ((r.status === 429 || r.status >= 500 || /rateLimitExceeded|RATE_LIMIT/i.test(falla)) && i < ESPERAS.length) { await esperar(ESPERAS[i]); continue; }

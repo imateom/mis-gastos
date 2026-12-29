@@ -14,7 +14,7 @@ const TIPO: Record<Tipo, string> = {
   compra: 'Compra', retiro: 'Retiro en cajero', transferencia: 'Transferencia', pago_servicio: 'Pago de servicio', cargo: 'Cargo',
   cobro: 'Cobro automático', pago_tarjeta: 'Pago de tarjeta', pago_tarjeta_recibido: 'Pago de tarjeta recibido',
   corresponsal: 'Operación en corresponsal', corresponsal_recibido: 'Depósito en corresponsal',
-  compra_anulada: 'Compra anulada', retiro_fallido: 'Retiro fallido',
+  deposito: 'Depósito en cajero', compra_anulada: 'Compra anulada', retiro_fallido: 'Retiro fallido',
 };
 
 const frase = (s: string) => s.toLocaleLowerCase('es').replace(/(^|[\s.\-/])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase('es'));

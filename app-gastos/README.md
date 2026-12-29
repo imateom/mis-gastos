@@ -41,6 +41,7 @@ El APK necesita Node 24, Java 21, el SDK de Android (`ANDROID_HOME`) y la firma 
 - En iPhone, Safari y la app de la pantalla de inicio guardan por separado; por eso en Safari solo se muestran los pasos para instalarla.
 - iOS puede borrar datos de una app web si falta espacio. La app pide guardado persistente, pero iOS no lo garantiza.
 - La app no trabaja cerrada: busca avisos al abrirla y al volver a ella.
+- Si Google falla a media carga, `nucleo/motor.ts` repite la misma página (2, 5, 15 y 30 segundos). Si sigue igual, se detiene con lo traído ya guardado y continúa desde ahí al volver a abrir.
 
 ## Falta
 

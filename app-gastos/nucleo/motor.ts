@@ -52,6 +52,9 @@ export type Programar = (f: Programa, frecuencias: Frecuencia[], totales: Totale
 const PERIODO = { semanal: 'semana', mensual: 'mes', trimestral: 'trimestre', anual: 'anio' } as const;
 
 const PAGINAS = 400;
+/** Segundos entre intentos cuando Google no responde: pocos al empezar, más si la carga ya venía avanzando. */
+const AL_EMPEZAR = [2], A_MEDIAS = [2, 5, 15, 30];
+const esperar = (s: number) => new Promise<void>((si) => { setTimeout(si, s * 1000); });
 /** En cada teléfono hay una sola persona. */
 export const PERSONA = 'yo';
 
@@ -72,13 +75,15 @@ export class Motor {
   private turno = 0;
   /** Avisos leídos en una revisión larga que todavía no termina. */
   private leidos: number | null = null;
+  private esperar: (segundos: number) => Promise<void>;
   private oyentes = new Set<() => void>();
 
-  constructor(datos: Datos, guardar: (d: Datos) => Promise<void>, recoger: Recoger, programar: Programar = async () => {}) {
+  constructor(datos: Datos, guardar: (d: Datos) => Promise<void>, recoger: Recoger, programar: Programar = async () => {}, espera = esperar) {
     this.datos = datos;
     this.guardar = guardar;
     this.recoger = recoger;
     this.programar = programar;
+    this.esperar = espera;
   }
 
   /** Avisa cuando cambian los datos, para refrescar la pantalla. */
@@ -288,19 +293,32 @@ export class Motor {
     return (this.enMarcha ??= this.ir(fuente, releer ? null : cursor, PAGINAS, desde).finally(() => { this.enMarcha = null; }));
   }
 
+  /** Un corte con Google suele pasar solo: se repite la misma página antes de rendirse. Lo que debe arreglar la persona falla enseguida. */
+  private async insistir<T>(turno: number, avanzo: boolean, pagina: () => Promise<T>): Promise<T | null> {
+    const pausas = avanzo ? A_MEDIAS : AL_EMPEZAR;
+    for (let i = 0; ; i++) {
+      try { return await pagina(); } catch (e) {
+        if ((e as { codigo?: string }).codigo !== 'google') throw e;
+        if (i === pausas.length) throw avanzo ? new Error('Google dejó de responder. Lo que ya se trajo está guardado: al volver a abrir la app, sigue donde quedó.') : e;
+      }
+      await this.esperar(pausas[i]);
+      if (turno !== this.turno || this.cerrado) return null;
+    }
+  }
+
   private async ir(fuente: Fuente, cursor: string | null, paginas = PAGINAS, desde: string | null = null) {
     const turno = this.turno;
     // Al empezar de cero, los correos sin leer se vuelven a mirar: los que siguen sin entenderse regresan solos a la lista.
     let leidos = 0, deCero = cursor === null;
     try {
       for (let i = 0; i < paginas; i++) {
-        const nuevos: Record<string, Movimiento> = {}, sin: Datos['sinLeer'] = {}, ahora = new Date().toISOString();
+        const nuevos: Record<string, Movimiento> = {}, sin: Datos['sinLeer'] = {}, ahora = new Date().toISOString(), actual = cursor;
         let hayNuevos = false;
-        const r = await this.recoger(fuente, cursor, desde, {
+        const r = await this.insistir(turno, i > 0, () => this.recoger(fuente, actual, desde, {
           guardarMovimiento: async (_p, h, m) => { leidos++; const nuevo = !this.datos.movimientos[h] && !nuevos[h]; hayNuevos ||= nuevo; nuevos[h] = m; return nuevo; },
           guardarPorRevisar: async (_p, h, a) => { if (deCero || !this.datos.sinLeer[h]) sin[h] = { ...a, recibido: this.datos.sinLeer[h]?.recibido ?? ahora }; },
-        });
-        if (turno !== this.turno) return;
+        }));
+        if (!r || turno !== this.turno) return;
         // Movimientos y cursor se guardan juntos: si algo falla, la página entera se repite.
         cursor = r.cursor;
         const siguiente = r.cursor, inicio = deCero;

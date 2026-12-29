@@ -78,11 +78,13 @@ function Contenido() {
   useWindowDimensions(); // si cambia el alto, se vuelve a medir la barra de abajo
   useEffect(() => { pintarFondo(dentro ? c.zona : c.fondo); }, [dentro, c]);
 
+  // Si la carga avanza, el corte anterior ya pasó.
+  const cargando = dentro && motor().yo().gmail.leidos !== null;
   return (
     <View style={{ flex: 1, backgroundColor: c.fondo }}>
       <StatusBar style="light" />
       {!listo ? null : !dentro ? <Entrar aviso={fallaGoogle} onEntrar={() => { ponFallaGoogle(null); ponDentro(true); }} /> : <>
-        {parte === 'inicio' ? <Inicio ir={ir} conectado={motor().yo().gmail.conectado} falla={falla ?? fallaGoogle} traer={pide ? traer : null} /> : parte === 'movimientos' ? <Movimientos filtroInicial={filtro} tarjetaInicial={tarjeta} /> : parte === 'reportes' ? <Reportes /> : <MiCuenta onSalir={salir} revisar={revisar} falla={falla ?? fallaGoogle} traer={pide ? traer : null} conectando={conectando} />}
+        {parte === 'inicio' ? <Inicio ir={ir} conectado={motor().yo().gmail.conectado} falla={cargando ? null : falla ?? fallaGoogle} traer={pide ? traer : null} /> : parte === 'movimientos' ? <Movimientos filtroInicial={filtro} tarjetaInicial={tarjeta} /> : parte === 'reportes' ? <Reportes /> : <MiCuenta onSalir={salir} revisar={revisar} falla={cargando ? null : falla ?? fallaGoogle} traer={pide ? traer : null} conectando={conectando} />}
         <View style={{ borderTopWidth: 1, borderColor: c.linea, backgroundColor: c.zona, paddingBottom: faltaAlto() ? 0 : m.bottom }}>
           <View accessibilityRole="tablist" style={[s.columna, { flexDirection: 'row', paddingHorizontal: 4 }]}>
             {PARTES.map(([id, nombre, icono]) => {

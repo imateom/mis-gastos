@@ -1,13 +1,13 @@
 import { centavos, fechaHora, normalizar } from './texto.ts';
 
 /** Súbela cuando un cambio altere lo que se saca de un aviso: la app vuelve a leer los que ya guardó. */
-export const VERSION_LECTOR = 3;
+export const VERSION_LECTOR = 4;
 
 export type Entidad = 'jep' | 'pichincha' | 'diners' | 'titanium' | 'jardin_azuayo';
 export type Tipo =
   | 'compra' | 'retiro' | 'transferencia' | 'pago_servicio' | 'cargo' | 'cobro'
   | 'pago_tarjeta' | 'pago_tarjeta_recibido' | 'corresponsal' | 'corresponsal_recibido'
-  | 'compra_anulada' | 'retiro_fallido';
+  | 'deposito' | 'compra_anulada' | 'retiro_fallido';
 
 export interface Parte { nombre: string | null; cuenta: string | null; entidad: string | null }
 
@@ -56,13 +56,13 @@ const NUM = String.raw`(?:USD\s*)?\$?\s*(\d[\d.,]*)`;
 const FH = String.raw`(\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2})((?:\s+\d{2}:\d{2}(?::\d{2})?)?)`;
 
 const SECRETO_ASUNTO = /c[oó]digo de (seguridad|confirmaci[oó]n|verificaci[oó]n)|clave temporal|olvido de contraseña|\bOTP\b/i;
-const SECRETO_TEXTO = /(c[oó]digo|clave|contraseña|\bOTP\b|\bPIN\b)[^.]{0,120}?\bes\s*:?\s*(?=[A-Z]*\d)[A-Z0-9]{4,10}\b/i;
+const SECRETO_TEXTO = /c[oó]digo de activaci[oó]n banca|(c[oó]digo|clave|contraseña|\bOTP\b|\bPIN\b)[^.]{0,120}?\bes\s*:?\s*(?=[A-Z]*\d)[A-Z0-9]{4,10}\b/i;
 const IGNORABLE =
-  /\b(ingreso|inicio de sesi[oó]n|acceso|cambio de clave|nuevo beneficiario|creaci[oó]n de contacto|visualizado los datos|bloqueo|desbloqueo)\b/i;
+  /\b(ingreso|inicio de sesi[oó]n|acceso|cambio (?:de )?clave|nuevo beneficiario|creaci[oó]n de contacto|visualizado los datos|bloqueo|desbloqueo)\b/i;
 
 /** Avisos sin movimiento que se reconocen por el asunto. */
 const ASUNTO_INFORMATIVO =
-  /ya puedes usar apple pay|vinculaci[oó]n|cambio de generador|reseteo de preguntas|olvido de usuario|confirmaci[oó]n de contrataci[oó]n|reactivaci[oó]n|^primer cr[eé]dito con/i;
+  /ya puedes usar apple pay|vinculaci[oó]n|cambio de generador|reseteo de preguntas|olvido de usuario|confirmaci[oó]n de contrataci[oó]n|reactivaci[oó]n|: certificado$|contrataci[oó]n de\s+(?:dep[oó]sito a plazo|ahorro programado)|^primer cr[eé]dito con/i;
 /**
  * Hablan de dinero, pero el movimiento llega en otro aviso: contarlos lo duplicaría.
  * JEP anuncia la renovación de la tarjeta días antes de cobrarla, y confirma después que un envío a otro banco se procesó.
@@ -110,6 +110,9 @@ function jep(asunto: string, t: string): Lectura | null {
 
   m = busca(t, `informa que el ${FH} efectuó un retiro en cajero automático de ${NUM}`);
   if (m) return arma('jep', 'jep-retiro', 'retiro', { monto: m[3], cuando: m[1] + m[2] });
+
+  m = busca(t, `informa que el ${FH} efectuó un depósito en cajero automático de ${NUM}`);
+  if (m) return arma('jep', 'jep-deposito', 'deposito', { monto: m[3], cuando: m[1] + m[2] });
 
   m = busca(t, `informa que el ${FH} se debitó ${NUM} de la cuenta de ahorros (\\S+) por consumos en el exterior`);
   if (m) return arma('jep', 'jep-exterior', 'cargo', { monto: m[3], cuando: m[1] + m[2], cuenta: m[4], concepto: 'Consumos en el exterior' });
@@ -197,18 +200,35 @@ function pichincha(t: string): Lectura | null {
     destino: { nombre: limpia(m[4]), cuenta: m[5], entidad: null },
   });
 
+  // Copia para quien recibe. Si se mandó dinero a sí mismo, el otro aviso ya lo cuenta.
+  const ordenante = limpia(busca(t, String.raw`Nombre del ordenante:\s*(.*?)\s*Identificación`)?.[1]);
+  if (ordenante && /La transferencia se realizó con éxito/i.test(t)) {
+    const recibe = limpia(busca(t, String.raw`^(.*?)\s*Tu \S+ termina en`)?.[1]);
+    const clave = (s: string) => s.toLowerCase().split(' ').sort().join(' ');
+    if (recibe && clave(recibe) === clave(ordenante)) return { clase: 'ignorado', entidad: 'pichincha' };
+    return arma('pichincha', 'pichincha-recibida', 'transferencia', {
+      monto: busca(t, `Monto:\\s*${NUM}`)?.[1],
+      cuando: busca(t, `Fecha:\\s*(${FH})`)?.[1],
+      referencia: busca(t, String.raw`Número de documento:\s*(\d+)`)?.[1] ?? null,
+      concepto: limpia(busca(t, String.raw`Descripción:\s*(.*?)\s*Número de documento`)?.[1]),
+      origen: { nombre: ordenante, cuenta: busca(t, String.raw`Cuenta de origen:\s*(\S+)`)?.[1] ?? null, entidad: null },
+      destino: { nombre: recibe, cuenta: busca(t, String.raw`Cuenta acreditada:\s*(\S+)`)?.[1] ?? null, entidad: limpia(busca(t, String.raw`Banco destino:\s*(.*?)\s*Cuenta acreditada`)?.[1]) },
+    });
+  }
+
+  // La plantilla de antes de mayo de 2026 trae los mismos datos con otros títulos.
   const esTarjeta = /Pago tarjeta de crédito/i.test(t);
-  if (esTarjeta || /TRANSFERENCIA (Pago realizado|La transferencia solicitada)/i.test(t)) {
+  if (esTarjeta || /TRANSFERENCIA (Pago realizado|La transferencia solicitada)|Tu transferencia se realizó con éxito\.? Detalle/i.test(t)) {
     return arma('pichincha', esTarjeta ? 'pichincha-pago-tarjeta' : 'pichincha-transferencia-1',
       esTarjeta ? 'pago_tarjeta' : 'transferencia', {
         monto: busca(t, `Monto:\\s*${NUM}`)?.[1],
         cuando: busca(t, `Fecha:\\s*(${FH})`)?.[1],
-        referencia: busca(t, String.raw`Número de documento:\s*(\d+)`)?.[1] ?? null,
-        concepto: limpia(busca(t, String.raw`Descripción:\s*(.*?)\s*Número de documento`)?.[1]),
+        referencia: busca(t, String.raw`(?:Número de documento|Documento):\s*(\d+)`)?.[1] ?? null,
+        concepto: limpia(busca(t, String.raw`(?:Descripción|Concepto):\s*(.*?)\s*Número de documento`)?.[1]),
         origen: { nombre: null, cuenta: busca(t, String.raw`Cuenta de origen:\s*(\S+)`)?.[1] ?? null, entidad: null },
         destino: {
-          nombre: limpia(busca(t, String.raw`Nombre del beneficiario:\s*(.*?)\s*Identificación`)?.[1]),
-          cuenta: busca(t, String.raw`(?:Cuenta acreditada|Tarjeta a acreditarse):\s*(\S+)`)?.[1] ?? null,
+          nombre: limpia(busca(t, String.raw`Nombre del beneficiario:\s*(.*?)\s*(?:Identificación|Monto:)`)?.[1]),
+          cuenta: busca(t, String.raw`(?:Cuenta acreditada|Tarjeta a acreditarse|Tarjeta acreditada):\s*(\S+)`)?.[1] ?? null,
           entidad: limpia(busca(t, String.raw`Banco destino:\s*(.*?)\s*(?:Cuenta acreditada|Tarjeta a)`)?.[1]),
         },
       });

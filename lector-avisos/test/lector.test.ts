@@ -208,3 +208,20 @@ test('no junta transferencias iguales a personas distintas', () => {
   assert.equal(conciliar([a, b], ana).length, 1);
   assert.equal(conciliar([a, { ...b, destino: { ...b.destino!, nombre: 'SOTO VERA LUIS PEDRO' } }], ana).length, 2);
 });
+
+test('avisos de meses anteriores', () => {
+  igual(mov(x.jepDeposito), { tipo: 'deposito', centavos: 7000, fecha: '2026-02-03', hora: '09:15:00' });
+  const vieja = (d: string) => { const a = x.picVieja(d); return mov({ ...a, texto: htmlATexto(a.texto) }); };
+  igual(vieja('TIENDA UNO S.A.'), { tipo: 'transferencia', centavos: 1840, fecha: '2026-02-03', referencia: '70000001', concepto: null,
+    origen: { nombre: null, cuenta: 'XXXXXX4444', entidad: null }, destino: { nombre: 'TIENDA UNO S.A.', cuenta: 'XXXXXX5555', entidad: null } });
+  igual(mov(x.picMayo), { tipo: 'transferencia', centavos: 3300, fecha: '2026-05-04', referencia: '70000002', concepto: null });
+  igual(mov(x.picTarjetaVieja), { tipo: 'pago_tarjeta', centavos: 9110, fecha: '2026-02-03', referencia: '70000003' });
+  igual(mov(x.picTarjetaVieja).destino as never, { nombre: 'ANA PEREZ L', cuenta: '3600XXXXXX7777', entidad: 'BANCO DINERS CLUB' } as never);
+  // La copia de lo que se mandó a sí misma no se cuenta dos veces; lo que manda otro sí es dinero recibido.
+  assert.equal(leer(x.picRecibida('Perez Lopez Ana Maria')).clase, 'ignorado');
+  const flujo = (m: Movimiento) => conciliar([m], ana)[0].flujo;
+  assert.deepEqual([flujo(mov(x.picRecibida('Ruiz Soto Luis'))), flujo(vieja('TIENDA UNO S.A.')), flujo(vieja(x.YO)), flujo(mov(x.picMayo)), flujo(mov(x.picTarjetaVieja)), flujo(mov(x.jepDeposito))],
+    ['entrada', 'salida', 'interno', 'interno', 'interno', 'entrada']);
+  for (const a of [x.jepClave, x.jaPlazo, x.jaProgramado, x.jaCertificado]) assert.equal(leer(a).clase, 'ignorado', a.asunto);
+  assert.equal(leer(x.picActivacion).clase, 'secreto');
+});

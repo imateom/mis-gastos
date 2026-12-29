@@ -267,3 +267,30 @@ test('conectar otra vez detiene la lectura anterior', async () => {
   await nueva;
   assert.deepEqual(g.pedidos, [null, '3', null]);
 });
+
+test('un corte con Google a media carga se reintenta, y si sigue, continúa donde quedó', async () => {
+  const buzon = [aviso(compra), aviso(ej.dinersCompra), aviso(ej.jaPagos), aviso(ej.picTarjeta), aviso(ej.titCompra), aviso(ej.jepRetiro), aviso(ej.picDebito)];
+  const corte = () => Object.assign(new Error('No se pudo hablar con Google.'), { codigo: 'google' });
+  let cortes = 0, d: Datos = datosNuevos(ej.YO);
+  const pausas: number[] = [];
+  const g = gmail(buzon, (i) => { if (i === 3 && cortes > 0) { cortes--; throw corte(); } });
+  const nuevo = () => new Motor(d, async (x) => { d = structuredClone(x); }, g.recoger, undefined, async (s) => { pausas.push(s); });
+  let m = nuevo();
+  await m.conectar(FUENTE);
+  d = { ...d, cursor: '0' }; m = nuevo();
+  cortes = 3;
+  await m.revisar();
+  assert.deepEqual([pausas, d.cursor, Object.keys(d.movimientos).length], [[2, 5, 15], '7', 7]);
+  // Si no vuelve, se rinde, pero lo traído queda y la próxima vez sigue desde ahí.
+  d = { ...d, cursor: '0', movimientos: {} }; m = nuevo();
+  cortes = 5;
+  await assert.rejects(m.revisar(), /sigue donde quedó/);
+  assert.deepEqual([d.cursor, Object.keys(d.movimientos).length, m.yo().gmail.leidos], ['3', 3, null]);
+  await m.revisar();
+  assert.deepEqual([d.cursor, Object.keys(d.movimientos).length], ['7', 7]);
+  // Una clave equivocada no se reintenta.
+  pausas.length = 0;
+  const malo = new Motor(d, async () => {}, async () => { throw Object.assign(new Error('La clave no es correcta.'), { codigo: 'clave' }); }, undefined, async (s) => { pausas.push(s); });
+  await assert.rejects(malo.revisar(), /clave/);
+  assert.deepEqual(pausas, []);
+});
