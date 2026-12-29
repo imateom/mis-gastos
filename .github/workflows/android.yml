@@ -5,7 +5,7 @@ permissions: { contents: write }
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +21,7 @@ jobs:
           cd app-gastos && npm ci --no-audit --no-fund
           export FIRMA_ANDROID=/tmp/firma.properties; set -o pipefail
           O=android/app/build/outputs/apk/release/app-release.apk
-          npm run apk 2>&1 | tail -30; cp $O /tmp/real.apk
+          npm run apk 2>&1 | tail -30; cp $O /tmp/real.apk; mkdir -p /tmp/r; unzip -v /tmp/real.apk > /tmp/r/contenido.txt; pip install -q --break-system-packages pillow
       - name: Android simulado
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -33,7 +33,7 @@ jobs:
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -timezone America/Guayaquil -change-locale es-EC > /tmp/emu.log 2>&1 &
           timeout 120 $ANDROID_HOME/platform-tools/adb wait-for-device || { cat /tmp/emu.log; exit 1; }
           for i in $(seq 90); do [ "$(timeout 20 $ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
-          PATH=$PATH:$ANDROID_HOME/platform-tools timeout 900 python3 prueba/recorrido.py
+          PATH=$PATH:$ANDROID_HOME/platform-tools timeout 1200 python3 prueba/recorrido.py
       - name: Guardar el resultado
         if: always()
         run: |

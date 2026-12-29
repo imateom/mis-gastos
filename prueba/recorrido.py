@@ -77,19 +77,38 @@ def anota(monto, que, cerrar):
     for k in range(4): time.sleep(1); di('  +', k, 'dentro:', dentro())
     estado('tras Guardar'); foto('anotado-' + que); di('anota', que, ':', dentro() and ve(monto, 10))
     if not dentro(): reabre(); di('al volver esta guardado:', ve(monto, 10)); foto('volver-' + que)
-def real():
-    instala('/tmp/real.apk'); abre(); ve('Empezar', 60)
-    campo(0, 'Ana%sPerez'); cierra_teclado(); campo(1, 'secreta-larga'); cierra_teclado(); campo(2, 'secreta-larga'); cierra_teclado()
-    toca(exacto('Empezar')); di('crea cuenta:', ve('Anotar efectivo'))
-    anota('2,75', 'jugo', False); anota('1,50', 'pan', True)
-    di('--- atras desde Reportes'); tab('Reportes'); time.sleep(1); sh('input keyevent 4'); time.sleep(3); di('dentro:', dentro(), 'en Inicio:', dentro() and ve('Anotar efectivo', 8))
-    for donde in ('Inicio', 'Movimientos'):
-        if not dentro(): reabre()
-        di('--- atras con detalle abierto en', donde); tab(donde); time.sleep(1); toca('jugo'); time.sleep(2); foto('detalle-' + donde); sh('input keyevent 4'); time.sleep(4); estado('despues'); foto('tras-atras-' + donde)
+from PIL import Image
+def barra(x):
+    foto(x); im = Image.open(f'{R}/{n:02d}-{x}.png').convert('RGB'); w, h = im.size; f = [im.getpixel((c, 8)) for c in (w // 2, w // 3)]
+    alto = [im.getpixel((c, y)) for c in range(30, 260) for y in range(35, 95)]; claros = sum(min(q) > 200 for q in alto); oscuros = sum(max(q) < 70 for q in alto)
+    di('BARRA', x, 'fondo', f, 'pixeles claros/oscuros en la hora', claros, oscuros, 'abajo', im.getpixel((w // 4, h - 12)))
+def hoja(): return bool(busca(exacto('Guardar')))
+def atras_hoja(donde, que, abrir_):
+    tab(donde); time.sleep(1); abrir_(); time.sleep(2); a = hoja(); cierra_teclado(); foto(f'{donde}-{que}-abierta'); sh('input keyevent 4'); time.sleep(3)
+    di('ATRAS', donde, que, '| se abrio:', a, '| sigue en la app:', dentro(), '| hoja abierta:', hoja()); foto(f'{donde}-{que}-tras-atras')
     if not dentro(): reabre()
-    toca(exacto('Cerrar'), 3, abajo=True) if busca('Guardar') else None
-    tab('Mi cuenta'); time.sleep(1); foto('mi-cuenta'); toca('Conectar', 8); time.sleep(2); foto('conectar')
-    sh(f'am force-stop {APP}'); reabre(); di('datos siguen tras cerrar la app:', ve('2,75', 15), ve('1,50', 5)); foto('datos-siguen')
+def real():
+    instala('/tmp/real.apk'); abre(); di('abre:', ve('Empezar', 60)); barra('claro-crear')
+    campo(0, 'Ana%sPerez'); barra('claro-teclado-crear'); cierra_teclado(); campo(1, 'secreta-larga'); cierra_teclado(); campo(2, 'secreta-larga'); cierra_teclado()
+    toca(exacto('Empezar')); di('crea cuenta:', ve('Anotar efectivo')); pid = sh(f'pidof {APP}').strip()
+    anota('2,75', 'jugo', False); anota('1,50', 'pan', True)
+    for d in ('Inicio', 'Movimientos'):
+        atras_hoja(d, 'detalle', lambda: toca('jugo')); atras_hoja(d, 'anotar', lambda: toca('Anotar efectivo'))
+        estado('queda en ' + d)
+    tab('Movimientos'); sh('input keyevent 4'); time.sleep(2); di('atras sin hoja en Movimientos: en Inicio', dentro() and ve('No cuenta como gasto', 5))
+    di('mismo proceso, sin cierres:', pid == sh(f'pidof {APP}').strip(), pid)
+    for modo in ('claro', 'oscuro'):
+        sh('cmd uimode night ' + ('yes' if modo == 'oscuro' else 'no')); time.sleep(4); di(modo, 'dentro', dentro())
+        if busca('Olvid') or not dentro(): barra(modo + '-entrar'); reabre()
+        tab('Inicio'); time.sleep(1); barra(modo + '-inicio'); desliza(); barra(modo + '-inicio-desplazado')
+        tab('Movimientos'); time.sleep(1); barra(modo + '-movimientos'); toca('jugo'); time.sleep(2); barra(modo + '-hoja'); campo(1, 's'); barra(modo + '-hoja-teclado'); cierra_teclado(); sh('input keyevent 4'); time.sleep(2)
+        tab('Reportes'); time.sleep(1); barra(modo + '-reportes'); desliza(); barra(modo + '-reportes-desplazado'); tab('Mi cuenta'); time.sleep(1); barra(modo + '-cuenta')
+    sh('cmd uimode night no'); time.sleep(2)
+    for q, dens in (('letra-1.3', None), ('letra-1.3-pantalla-densa', '480')):
+        sh('settings put system font_scale 1.3')
+        if dens: sh('wm density ' + dens)
+        sh(f'am force-stop {APP}'); reabre(); barra(q + '-inicio'); tab('Movimientos'); time.sleep(1); foto(q + '-movimientos')
+    sh('settings put system font_scale 1.0'); sh('wm density reset'); sh(f'am force-stop {APP}'); reabre(); di('datos siguen:', ve('1,50', 5))
 
 def entra(): abre(); ve(exacto('Entrar'), 60); toca(exacto('Entrar')); di('demo dentro:', ve('Anotar efectivo'))
 def demo():
