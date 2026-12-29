@@ -1,9 +1,10 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text as T, TextInput, View, type TextInputProps, type ScrollViewInstance, type TextProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { rubro, type Rubro } from '../nucleo/rubro';
 import type { Vista } from '../nucleo/tipos';
+import { pintarFondo } from './navegador';
 import { LETRA, dinero, useTema } from './tema';
 
 export const ANCHO = 560;
@@ -147,6 +148,7 @@ export function Pantalla({ cabecera, children }: { cabecera: ReactNode; children
 
 export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; abierta: boolean; onCerrar: () => void; children: ReactNode }) {
   const c = useTema(), m = useSafeAreaInsets();
+  useEffect(() => (abierta ? pintarFondo(c.fondo) : undefined), [abierta, c]);
   return (
     <Modal visible={abierta} transparent animationType="slide" onRequestClose={onCerrar}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>

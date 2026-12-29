@@ -1,10 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Entrar } from './src/Entrar';
 import { MiCuenta } from './src/MiCuenta';
 import { Inicio, Movimientos, Reportes, type Filtro } from './src/Pantallas';
+import { faltaAlto, pintarFondo } from './src/navegador';
 import { Icono, Texto, s } from './src/piezas';
 import { DEMO, entrada, motor } from './src/telefono';
 import { useTema } from './src/tema';
@@ -55,12 +56,15 @@ function Contenido() {
     return () => { dejar(); document.removeEventListener('visibilitychange', cambia); };
   }, [dentro, revisar]);
 
+  useWindowDimensions(); // si cambia el alto, se vuelve a medir la barra de abajo
+  useEffect(() => { pintarFondo(dentro ? c.zona : c.fondo); }, [dentro, c]);
+
   return (
     <View style={{ flex: 1, backgroundColor: c.fondo }}>
       <StatusBar style="light" />
       {!dentro ? <Entrar onEntrar={() => ponDentro(true)} /> : <>
         {parte === 'inicio' ? <Inicio ir={ir} conectado={motor().yo().gmail.conectado} falla={falla} /> : parte === 'movimientos' ? <Movimientos filtroInicial={filtro} /> : parte === 'reportes' ? <Reportes /> : <MiCuenta onSalir={salir} revisar={revisar} falla={falla} />}
-        <View style={{ borderTopWidth: 1, borderColor: c.linea, backgroundColor: c.zona, paddingBottom: m.bottom }}>
+        <View style={{ borderTopWidth: 1, borderColor: c.linea, backgroundColor: c.zona, paddingBottom: faltaAlto() ? 0 : m.bottom }}>
           <View accessibilityRole="tablist" style={[s.columna, { flexDirection: 'row', paddingHorizontal: 4 }]}>
             {PARTES.map(([id, nombre, icono]) => {
               const viva = id === parte, color = viva ? c.marca : c.tinta2;

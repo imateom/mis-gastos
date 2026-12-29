@@ -42,3 +42,33 @@ export function elegirArchivo(): Promise<string | null> {
     i.click();
   });
 }
+
+/**
+ * En iPhone, la app instalada a veces recibe menos alto que la pantalla (bugs.webkit.org 313800): abajo queda una
+ * franja donde la página no puede dibujar y solo se ve el color de fondo. Aquí se le da el color de lo que está encima.
+ */
+export function pintarFondo(color: string): () => void {
+  const antes = document.body.style.backgroundColor;
+  for (const e of [document.documentElement, document.body]) e.style.backgroundColor = color;
+  return () => { for (const e of [document.documentElement, document.body]) e.style.backgroundColor = antes; };
+}
+
+const enIphone = () => (navigator as { standalone?: boolean }).standalone === true;
+/** Si falta alto abajo, la franja ya deja libre la zona de la barra de inicio del iPhone. */
+export const faltaAlto = () => enIphone() && innerWidth < innerHeight && screen.height - innerHeight > 40;
+
+/** El teclado del iPhone puede dejar la página encogida al cerrarse. Ocultarla y mostrarla obliga a medirla otra vez. */
+export function cuidarAlto(): void {
+  if (!enIphone()) return;
+  let mayor = innerHeight;
+  addEventListener('resize', () => { mayor = innerWidth < innerHeight ? Math.max(mayor, innerHeight) : mayor; });
+  addEventListener('focusout', () => setTimeout(() => {
+    const raiz = document.getElementById('root');
+    if (!raiz || document.activeElement?.matches('input, textarea') || innerWidth > innerHeight || mayor - innerHeight <= 4) return;
+    const lugares = [...raiz.querySelectorAll('*')].filter((e) => e.scrollTop || e.scrollLeft).map((e) => [e, e.scrollTop, e.scrollLeft] as const);
+    raiz.style.display = 'none';
+    void raiz.offsetHeight;
+    raiz.style.display = '';
+    for (const [e, y, x] of lugares) { e.scrollTop = y; e.scrollLeft = x; }
+  }, 300));
+}
