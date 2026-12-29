@@ -15,7 +15,7 @@ import { dinero, mayuscula, useTema } from './tema';
 
 const enCurso = (t: Tramo, hoy: string) => hoy >= t.desde && hoy < t.hasta;
 
-export type Filtro = 'todo' | 'gasto' | 'tarjeta' | 'interno' | 'entrada' | 'revisar';
+export type Filtro = 'todo' | 'gasto' | 'tarjeta' | 'cajero' | 'interno' | 'entrada' | 'revisar';
 export interface Ir { (a: 'movimientos' | 'cuenta', filtro?: Filtro): void }
 
 export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; falla: string | null }) {
@@ -71,9 +71,9 @@ function Navega({ p, t, hoy, onCambio }: { p: Periodo; t: Tramo; hoy: string; on
   );
 }
 
-const FILTROS = [['todo', 'Todo'], ['gasto', 'Gastos'], ['tarjeta', 'Tarjetas'], ['interno', 'Entre mis cuentas'], ['entrada', 'Recibido'], ['revisar', 'Por revisar']] as const;
+const FILTROS = [['todo', 'Todo'], ['gasto', 'Gastos'], ['tarjeta', 'Tarjetas'], ['cajero', 'Cajero'], ['interno', 'Entre mis cuentas'], ['entrada', 'Recibido'], ['revisar', 'Por revisar']] as const;
 const PASA: Record<Filtro, (m: Vista) => boolean> = {
-  todo: () => true, gasto: (m) => m.flujo === 'salida', tarjeta: (m) => m.tipo === 'compra', interno: (m) => m.flujo === 'interno',
+  todo: () => true, gasto: (m) => m.flujo === 'salida', tarjeta: (m) => m.tipo === 'compra', cajero: (m) => m.tipo === 'retiro', interno: (m) => m.flujo === 'interno',
   entrada: (m) => m.flujo === 'entrada', revisar: (m) => m.flujo === 'revisar',
 };
 const plano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
