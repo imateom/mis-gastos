@@ -8,7 +8,7 @@ import { Calendario } from './Calendario';
 import { Exportar } from './Exportar';
 import { Dudosas } from './Dudosas';
 import { Detalle } from './Detalle';
-import { Barras, Curva, MapaDelMes, Resumen, Sumas, Tarjetas, compara } from './graficos';
+import { Barras, Curva, MapaDelMes, Resumen, Sumas, Tarjetas, colorDe, compara } from './graficos';
 import { motor } from './telefono';
 import { Aviso, Boton, Caja, Campo, Icono, Movimiento, Opciones, Pantalla, Seccion, Texto, s } from './piezas';
 import { dinero, mayuscula, useTema } from './tema';
@@ -16,7 +16,7 @@ import { dinero, mayuscula, useTema } from './tema';
 const enCurso = (t: Tramo, hoy: string) => hoy >= t.desde && hoy < t.hasta;
 
 export type Filtro = 'todo' | 'gasto' | 'tarjeta' | 'cajero' | 'interno' | 'entrada' | 'revisar';
-export interface Ir { (a: 'movimientos' | 'cuenta', filtro?: Filtro): void }
+export interface Ir { (a: 'movimientos' | 'cuenta', filtro?: Filtro, tarjeta?: string): void }
 
 export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; falla: string | null }) {
   const c = useTema(), hoy = hoyEcuador(), mes = tramo('mes', hoy);
@@ -49,7 +49,7 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
         {dudosas.length ? <Aviso onPress={() => ver(true)}>{dudosas.length === 1 ? 'Hay 1 movimiento marcado como gasto que parece ser entre tus cuentas. Tócalo para revisarlo.' : `Hay ${dudosas.length} movimientos marcados como gasto que parecen ser entre tus cuentas. Tócalo para revisarlos.`}</Aviso> : null}
         {sinCopia >= 10 ? <Aviso onPress={() => ir('cuenta')}>{`Tienes ${sinCopia} gastos anotados sin copia de seguridad. Tócalo para guardarla.`}</Aviso> : null}
       </View>
-      {r.porTarjeta.length ? <Seccion titulo="Mis tarjetas"><Tarjetas lista={r.porTarjeta} onPress={() => ir('movimientos', 'tarjeta')} /></Seccion> : null}
+      {r.porTarjeta.length ? <Seccion titulo="Mis tarjetas"><Tarjetas lista={r.porTarjeta} onPress={(x) => ir('movimientos', 'tarjeta', x)} /></Seccion> : null}
       <Seccion titulo="Lo último">
         {l.length ? (
           <Caja style={{ paddingVertical: 5 }}>
@@ -86,11 +86,13 @@ const PASA: Record<Filtro, (m: Vista) => boolean> = {
 };
 const plano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
+export function Movimientos({ filtroInicial, tarjetaInicial }: { filtroInicial: Filtro; tarjetaInicial: string | null }) {
   const c = useTema(), hoy = hoyEcuador();
   const [t, ponT] = useState(tramo('mes', hoy)), [filtro, filtrar] = useState<Filtro>(filtroInicial), [buscado, buscar] = useState(''), [anotando, anotar] = useState(false), [libro, exportar] = useState<Libro | null>(null), [buscando, mostrarBusqueda] = useState(false);
   const [abierto, abrir] = useState<Vista | null>(null);
-  const visibles = motor().movimientos(t).filter((m) => PASA[filtro](m) && plano(`${m.titulo} ${m.detalle ?? ''} ${m.medio} ${m.ruta ? `${m.ruta.corta} ${m.ruta.de} ${m.ruta.a}` : ''}`).includes(plano(buscado.trim())));
+  // Se llega aquí al tocar una tarjeta en Inicio: solo sus consumos, los mismos que suma esa tarjeta.
+  const [tarjeta, ponTarjeta] = useState(tarjetaInicial);
+  const visibles = motor().movimientos(t).filter((m) => PASA[filtro](m) && (!tarjeta || (m.medio === tarjeta && m.gastoCentavos > 0)) && plano(`${m.titulo} ${m.detalle ?? ''} ${m.medio} ${m.ruta ? `${m.ruta.corta} ${m.ruta.de} ${m.ruta.a}` : ''}`).includes(plano(buscado.trim())));
   const dias = new Map<string, Vista[]>();
   for (const m of visibles) dias.set(m.fecha, [...(dias.get(m.fecha) ?? []), m]);
   return (
@@ -103,13 +105,23 @@ export function Movimientos({ filtroInicial }: { filtroInicial: Filtro }) {
     </>}>
       <View style={{ gap: 12 }}>
         {buscando ? <Campo rotulo="Buscar" value={buscado} onChangeText={buscar} placeholder="Comercio, cuenta o detalle" autoCorrect={false} autoFocus /> : null}
-        <Opciones desliza lista={FILTROS} valor={filtro} onCambio={filtrar} />
+        <Opciones desliza lista={FILTROS} valor={filtro} onCambio={(f) => { filtrar(f); ponTarjeta(null); }} />
+        {tarjeta ? (
+          <View style={[s.fila, { borderRadius: 18, paddingLeft: 14, paddingRight: 4, paddingVertical: 8, backgroundColor: colorDe(tarjeta) ?? c.campo }]}>
+            <View style={{ flex: 1 }}>
+              <Texto talla="nota" fuerte color="#ffffff">{tarjeta}</Texto>
+              <Texto talla="sub" fuerte color="#ffffff">{dinero(visibles.reduce((a, m) => a + m.gastoCentavos, 0))}</Texto>
+              <Texto talla="nota" color="#ffffff">{`${visibles.length} consumo${visibles.length === 1 ? '' : 's'}`}</Texto>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Ver todas las tarjetas" onPress={() => ponTarjeta(null)} style={s.toque}><Icono n="cerrar" color="#ffffff" /></Pressable>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           <Boton icono="mas" segundo style={{ flexGrow: 1 }} onPress={() => anotar(true)}>Anotar efectivo</Boton>
           {visibles.length ? <Boton icono="hoja" segundo style={{ flexGrow: 1 }} onPress={() => exportar(libroDeMovimientos(t, visibles))}>Pasar a Excel</Boton> : null}
         </View>
       </View>
-      {!visibles.length ? <Texto suave>No hay movimientos con estos filtros.</Texto> : null}
+      {!visibles.length ? <Texto suave>{tarjeta ? 'No hay consumos de esta tarjeta en este mes.' : 'No hay movimientos con estos filtros.'}</Texto> : null}
       <View style={{ gap: 18 }}>
         {[...dias].map(([d, ms]) => (
           <View key={d} style={{ gap: 7 }}>

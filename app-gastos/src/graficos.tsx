@@ -94,17 +94,17 @@ export function compara(ahora: number, antes: number | null, p: Periodo, enCurso
 
 /** Un color por entidad. Con letra blanca se leen en claro y en oscuro. */
 const COLOR: [string, string][] = [['Diners', '#1f5fae'], ['Titanium', '#59616d'], ['JEP', '#1b7a4b'], ['Pichincha', '#8a5a00'], ['Jardín Azuayo', '#0f6f7c']];
-const colorDe = (nombre: string) => COLOR.find(([n]) => nombre.startsWith(n))?.[1];
+export const colorDe = (nombre: string) => COLOR.find(([n]) => nombre.startsWith(n))?.[1];
 
 /** Las tarjetas del mes, en una fila que se desliza. */
-export function Tarjetas({ lista, onPress }: { lista: Suma[]; onPress: () => void }) {
+export function Tarjetas({ lista, onPress }: { lista: Suma[]; onPress: (nombre: string) => void }) {
   const c = useTema();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.borde} contentContainerStyle={{ gap: 10, paddingHorizontal: 16 }}>
       {lista.map((x) => {
         const [, banco, resto] = x.nombre.match(/^(.*?)\s*(·\d+|débito)?$/)!, veces = `${x.veces} consumo${x.veces === 1 ? '' : 's'}`;
         return (
-          <Pressable key={x.nombre} accessibilityRole="button" accessibilityLabel={`${x.nombre}: ${dinero(x.centavos)}, ${veces}`} onPress={onPress}
+          <Pressable key={x.nombre} accessibilityRole="button" accessibilityLabel={`${x.nombre}: ${dinero(x.centavos)}, ${veces}`} onPress={() => onPress(x.nombre)}
             style={({ pressed }) => ({ minWidth: 148, minHeight: 98, borderRadius: 18, padding: 14, gap: 14, justifyContent: 'space-between', backgroundColor: colorDe(x.nombre) ?? c.campo, opacity: pressed ? 0.8 : 1 })}>
             <View style={[s.fila, { justifyContent: 'space-between' }]}><Texto talla="nota" fuerte color="#ffffff">{banco}</Texto><Texto talla="nota" color="#ffffff">{resto}</Texto></View>
             <View><Texto talla="sub" fuerte color="#ffffff">{dinero(x.centavos)}</Texto><Texto talla="nota" color="#ffffff">{veces}</Texto></View>

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { rubro, type Rubro } from '../nucleo/rubro';
 import type { Vista } from '../nucleo/tipos';
-import { pintarFondo } from './navegador';
+import { faltaAlto, pintarFondo } from './navegador';
 import { LETRA, dinero, useTema } from './tema';
 
 export const ANCHO = 560;
@@ -153,7 +153,7 @@ export function Hoja({ titulo, abierta, onCerrar, children }: { titulo: string; 
     <Modal visible={abierta} transparent animationType="slide" onRequestClose={onCerrar}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Cerrar" onPress={onCerrar} style={[StyleSheet.absoluteFill, { backgroundColor: '#0008' }]} />
-        <View style={[s.hoja, { backgroundColor: c.fondo, paddingBottom: m.bottom + 20 }]}>
+        <View style={[s.hoja, { backgroundColor: c.fondo, paddingBottom: (faltaAlto() ? 0 : m.bottom) + 20 }]}>
           <View style={s.fila}>
             <Texto talla="sub" fuerte numberOfLines={2} style={{ flex: 1 }}>{titulo}</Texto>
             <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCerrar} style={s.toque}><Icono n="cerrar" color={c.tinta} /></Pressable>

@@ -17,12 +17,13 @@ const CADA = 5 * 60000, BLOQUEO = 10 * 60000;
 
 function Contenido() {
   const c = useTema(), m = useSafeAreaInsets();
-  const [dentro, ponDentro] = useState(false), [parte, ponParte] = useState<Parte>('inicio'), [filtro, filtrar] = useState<Filtro>('todo');
+  const [dentro, ponDentro] = useState(false), [parte, ponParte] = useState<Parte>('inicio'), [filtro, filtrar] = useState<Filtro>('todo'), [tarjeta, ponTarjeta] = useState<string | null>(null);
   // El botón Atrás de Android vuelve a Inicio antes de salir de la app.
-  const ir = (x: Parte, f: Filtro = 'todo') => {
+  const ir = (x: Parte, f: Filtro = 'todo', deTarjeta: string | null = null) => {
     if (!DEMO && parte === 'inicio' && x !== 'inicio') history.pushState(null, '');
     if (!DEMO && parte !== 'inicio' && x === 'inicio') history.back();
     filtrar(f);
+    ponTarjeta(deTarjeta);
     ponParte(x);
   };
   useEffect(() => {
@@ -63,7 +64,7 @@ function Contenido() {
     <View style={{ flex: 1, backgroundColor: c.fondo }}>
       <StatusBar style="light" />
       {!dentro ? <Entrar onEntrar={() => ponDentro(true)} /> : <>
-        {parte === 'inicio' ? <Inicio ir={ir} conectado={motor().yo().gmail.conectado} falla={falla} /> : parte === 'movimientos' ? <Movimientos filtroInicial={filtro} /> : parte === 'reportes' ? <Reportes /> : <MiCuenta onSalir={salir} revisar={revisar} falla={falla} />}
+        {parte === 'inicio' ? <Inicio ir={ir} conectado={motor().yo().gmail.conectado} falla={falla} /> : parte === 'movimientos' ? <Movimientos filtroInicial={filtro} tarjetaInicial={tarjeta} /> : parte === 'reportes' ? <Reportes /> : <MiCuenta onSalir={salir} revisar={revisar} falla={falla} />}
         <View style={{ borderTopWidth: 1, borderColor: c.linea, backgroundColor: c.zona, paddingBottom: faltaAlto() ? 0 : m.bottom }}>
           <View accessibilityRole="tablist" style={[s.columna, { flexDirection: 'row', paddingHorizontal: 4 }]}>
             {PARTES.map(([id, nombre, icono]) => {
