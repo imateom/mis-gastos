@@ -22,7 +22,6 @@ jobs:
           export FIRMA_ANDROID=/tmp/firma.properties; set -o pipefail
           O=android/app/build/outputs/apk/release/app-release.apk
           npm run apk 2>&1 | tail -30; cp $O /tmp/real.apk
-          EXPO_PUBLIC_DEMO=1 npx expo export --platform web --clear && node armar.mjs dist && npx cap sync android && (cd android && ./gradlew assembleRelease 2>&1 | tail -10); cp $O /tmp/demo.apk
       - name: Android simulado
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules

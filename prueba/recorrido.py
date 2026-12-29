@@ -57,20 +57,39 @@ def instala(x):
         if 'Success' in r.stdout: return
         time.sleep(10)
 def arriba(): return ' '.join(sh('dumpsys activity activities | grep -m1 -i resumed').split())[:120]
+def campo(i, t):
+    for _ in range(20):
+        if len([a for a in nodos() if 'EditText' in a['class']]) > i: break
+        time.sleep(1)
+    escribe(i, t)
+def estado(x): di(x, '|', arriba(), '| pid', sh(f'pidof {APP}').strip(), '|', [a['text'] or a['content-desc'] for a in nodos() if a['text'] or a['content-desc']][:45])
+def dentro(): return APP in arriba()
+def reabre():
+    abre(); time.sleep(4)
+    if busca('Olvid'): campo(0, 'secreta-larga'); cierra_teclado(); toca(exacto('Entrar')); ve('Anotar efectivo')
+def anota(monto, que, cerrar):
+    di('--- anotar', monto, que, 'cerrando el teclado con Atras' if cerrar else 'sin cerrar el teclado')
+    toca('Anotar efectivo'); time.sleep(1); campo(0, monto)
+    if cerrar: cierra_teclado(); di('tras cerrar teclado 1, dentro:', dentro())
+    campo(1, que)
+    if cerrar: cierra_teclado(); time.sleep(3); di('tras cerrar teclado 2, dentro:', dentro())
+    foto('anotar-' + que); toca(exacto('Guardar'))
+    for k in range(4): time.sleep(1); di('  +', k, 'dentro:', dentro())
+    estado('tras Guardar'); foto('anotado-' + que); di('anota', que, ':', dentro() and ve(monto, 10))
+    if not dentro(): reabre(); di('al volver esta guardado:', ve(monto, 10)); foto('volver-' + que)
 def real():
-    instala('/tmp/real.apk'); abre(); di('abre:', ve('Empezar', 60)); foto('real-primera-vez')
-    escribe(0, 'Ana%sPerez'); foto('real-teclado'); cierra_teclado(); escribe(1, 'secreta-larga'); cierra_teclado(); escribe(2, 'secreta-larga'); cierra_teclado()
-    toca(exacto('Empezar')); di('crea cuenta:', ve('Anotar efectivo')); foto('real-inicio-vacio')
-    toca('Anotar efectivo'); time.sleep(1); escribe(0, '1,50'); foto('real-anotar-teclado'); cierra_teclado(); escribe(1, 'pan'); cierra_teclado(); foto('real-anotar')
-    toca(exacto('Guardar')); di('anota:', ve(r'1,50')); foto('real-anotado')
-    tab('Reportes'); sh('input keyevent 4'); time.sleep(1.5); di('atras vuelve a Inicio:', ve('Anotar efectivo', 8))
-    toca(exacto('Pan')); time.sleep(1); foto('real-detalle'); sh('input keyevent 4'); time.sleep(3); di('atras con detalle abierto en Inicio, queda:', arriba()); foto('real-atras-detalle-inicio')
-    abre(); time.sleep(4); foto('real-vuelve-a-abrir')
-    if busca('Cuenta como|Borrar este'): toca(exacto('Cerrar'), 5, abajo=False)
-    tab('Movimientos'); toca(exacto('Pan')); time.sleep(1); sh('input keyevent 4'); time.sleep(3); di('atras con detalle abierto en Movimientos, queda:', arriba()); foto('real-atras-detalle-movimientos')
-    abre(); time.sleep(3); tab('Mi cuenta'); foto('real-mi-cuenta'); toca('Conectar', 8); foto('real-conectar')
-    sh(f'am force-stop {APP}'); abre(); di('pide contrasena:', ve('Olvid', 30)); foto('real-entrar'); escribe(0, 'secreta-larga'); cierra_teclado(); toca(exacto('Entrar')); di('datos siguen:', ve('1,50', 20))
-    di(adb('uninstall', APP).strip())
+    instala('/tmp/real.apk'); abre(); ve('Empezar', 60)
+    campo(0, 'Ana%sPerez'); cierra_teclado(); campo(1, 'secreta-larga'); cierra_teclado(); campo(2, 'secreta-larga'); cierra_teclado()
+    toca(exacto('Empezar')); di('crea cuenta:', ve('Anotar efectivo'))
+    anota('2,75', 'jugo', False); anota('1,50', 'pan', True)
+    di('--- atras desde Reportes'); tab('Reportes'); time.sleep(1); sh('input keyevent 4'); time.sleep(3); di('dentro:', dentro(), 'en Inicio:', dentro() and ve('Anotar efectivo', 8))
+    for donde in ('Inicio', 'Movimientos'):
+        if not dentro(): reabre()
+        di('--- atras con detalle abierto en', donde); tab(donde); time.sleep(1); toca('jugo'); time.sleep(2); foto('detalle-' + donde); sh('input keyevent 4'); time.sleep(4); estado('despues'); foto('tras-atras-' + donde)
+    if not dentro(): reabre()
+    toca(exacto('Cerrar'), 3, abajo=True) if busca('Guardar') else None
+    tab('Mi cuenta'); time.sleep(1); foto('mi-cuenta'); toca('Conectar', 8); time.sleep(2); foto('conectar')
+    sh(f'am force-stop {APP}'); reabre(); di('datos siguen tras cerrar la app:', ve('2,75', 15), ve('1,50', 5)); foto('datos-siguen')
 
 def entra(): abre(); ve(exacto('Entrar'), 60); toca(exacto('Entrar')); di('demo dentro:', ve('Anotar efectivo'))
 def demo():
@@ -94,5 +113,6 @@ def video():
     sh('pkill -INT screenrecord'); p.wait(30); time.sleep(2); adb('pull', '/sdcard/v.mp4', R + '/recorrido.mp4')
 sh('input keyevent 82'); sh('settings put secure show_ime_with_hard_keyboard 1'); di('android', sh('getprop ro.build.version.release').strip(), sh('getprop persist.sys.locale').strip(), sh('date').strip())
 sh('settings put global sysui_demo_allowed 1'); sh('logcat -c')
-for f in (real, demo, oscuro, grande, video): paso(f)
-di('FIN'); log.write(sh('logcat -d | grep -E "AndroidRuntime|FATAL|Capacitor/Console|chromium" | tail -60'))
+sh('logcat -G 16M'); paso(real)
+di('FIN'); t = sh('logcat -d -v time')
+open(R + '/logcat.txt', 'w').write('\n'.join(l for l in t.splitlines() if re.search(r'misgastos|FATAL|E/AndroidRuntime|Capacitor|WIN DEATH|lowmemory|am_crash|has died|F/DEBUG|F/libc|chromium', l))[-400000:])
