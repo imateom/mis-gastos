@@ -11,7 +11,7 @@ renameSync(join(js, paquete), join(dir, 'app.js'));
 for (const x of ['_expo', 'metadata.json', 'favicon.ico']) rmSync(join(dir, x), { recursive: true, force: true });
 
 // Aunque algo malo entrara en la app, el navegador solo la deja hablar con Google Apps Script.
-const politica = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'";
+const politica = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'";
 let html = readFileSync(join(dir, 'index.html'), 'utf8')
   .replace(/<script src="[^"]*_expo[^"]*"[^>]*><\/script>/, '<script src="app.js" defer></script>')
   .replace(/<link rel="icon"[^>]*>/, '<link rel="icon" href="icono-180.png">')
@@ -19,7 +19,7 @@ let html = readFileSync(join(dir, 'index.html'), 'utf8')
 if (!html.includes('src="app.js"') || !html.includes(politica) || html.includes('_expo')) throw new Error('index.html no tiene la forma esperada.');
 writeFileSync(join(dir, 'index.html'), html);
 
-const archivos = ['index.html', 'app.js', 'manifest.json', 'icono-180.png', 'icono-512.png'];
+const archivos = ['index.html', 'app.js', 'manifest.json', 'icono-180.png', 'icono-512.png', 'figtree.woff2'];
 const h = createHash('sha256');
 for (const a of archivos) h.update(readFileSync(join(dir, a)));
 writeFileSync(join(dir, 'sw.js'), `const VERSION = 'gastos-${h.digest('hex').slice(0, 12)}';

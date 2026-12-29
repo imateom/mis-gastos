@@ -26,7 +26,7 @@ export function Dudosas({ abierta, lista, onCerrar }: { abierta: boolean; lista:
       {error ? <Aviso error>{error}</Aviso> : null}
       <View>
         {l.map((m) => (
-          <View key={m.id} style={[s.mov, { borderColor: c.linea }]}>
+          <View key={m.id} style={[s.mov, { borderColor: c.linea, borderBottomWidth: 1 }]}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Texto fuerte numberOfLines={1}>{m.titulo}</Texto>
               <Texto talla="nota" suave numberOfLines={1}>{fechaCorta(m.fecha)}, {m.medio}</Texto>

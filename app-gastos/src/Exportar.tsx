@@ -27,7 +27,7 @@ export function Exportar({ libro, onCerrar }: { libro: Libro | null; onCerrar: (
         {error ? <Aviso error>{error}</Aviso> : null}
         <Texto talla="nota" suave>Elige correo, WhatsApp o guardarlo. El archivo no lleva contraseña: envíalo solo a quien quieras que vea tus gastos.</Texto>
         {l.hojas.length > 1 ? <Opciones lista={l.hojas.map((x, i) => [String(i), x.nombre] as const)} valor={n} onCambio={elegir} /> : null}
-        <ScrollView horizontal style={{ borderWidth: 1, borderColor: c.linea, borderRadius: 8 }}>
+        <ScrollView horizontal style={{ borderWidth: 1, borderColor: c.linea, borderRadius: 12, backgroundColor: c.zona }}>
           <View>
             {visibles.map((f, i) => (
               <View key={i} style={{ flexDirection: 'row', minHeight: 30, borderTopWidth: i ? 1 : 0, borderColor: c.linea, backgroundColor: f[0]?.t === 'cabecera' ? c.campo : undefined }}>

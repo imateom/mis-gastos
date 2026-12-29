@@ -21,7 +21,7 @@ export function Mes({ ver, ponVer, hoy, desde, hasta, onToca }: { ver: Tramo; po
           const d = sumarDias(ver.desde, i), punta = d === desde || d === hasta, dentro = !!hasta && d > desde && d < hasta, futuro = d > hoy;
           return (
             <Pressable key={d} disabled={futuro} accessibilityRole="button" accessibilityLabel={fechaCorta(d)} accessibilityState={{ selected: punta || dentro }} onPress={() => onToca(d)}
-              style={{ width: '14.28%', height: 44, alignItems: 'center', justifyContent: 'center', opacity: futuro ? 0.35 : 1, backgroundColor: punta ? c.marca : dentro ? c.zona : undefined, borderRadius: punta ? 10 : 0 }}>
+              style={{ width: '14.28%', height: 44, alignItems: 'center', justifyContent: 'center', opacity: futuro ? 0.35 : 1, backgroundColor: punta ? c.marca : dentro ? c.viva : undefined, borderRadius: punta ? 10 : 0 }}>
               <Texto fuerte={punta} color={punta ? c.sobreMarca : c.tinta}>{i + 1}</Texto>
             </Pressable>
           );

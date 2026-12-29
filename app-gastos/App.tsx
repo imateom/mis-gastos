@@ -60,13 +60,13 @@ function Contenido() {
       <StatusBar style="light" />
       {!dentro ? <Entrar onEntrar={() => ponDentro(true)} /> : <>
         {parte === 'inicio' ? <Inicio ir={ir} conectado={motor().yo().gmail.conectado} falla={falla} /> : parte === 'movimientos' ? <Movimientos filtroInicial={filtro} /> : parte === 'reportes' ? <Reportes /> : <MiCuenta onSalir={salir} revisar={revisar} falla={falla} />}
-        <View style={{ borderTopWidth: 1, borderColor: c.linea, backgroundColor: c.fondo, paddingBottom: m.bottom }}>
+        <View style={{ borderTopWidth: 1, borderColor: c.linea, backgroundColor: c.zona, paddingBottom: m.bottom }}>
           <View accessibilityRole="tablist" style={[s.columna, { flexDirection: 'row', paddingHorizontal: 4 }]}>
             {PARTES.map(([id, nombre, icono]) => {
               const viva = id === parte, color = viva ? c.marca : c.tinta2;
               return (
                 <Pressable key={id} accessibilityRole="tab" accessibilityLabel={nombre} accessibilityState={{ selected: viva }} onPress={() => ir(id)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
-                  <Icono n={icono} color={color} /><Texto fuerte={viva} color={color} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13, lineHeight: 18 }}>{nombre}</Texto>
+                  <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: viva ? c.viva : undefined }}><Icono n={icono} color={color} /></View><Texto fuerte={viva} color={color} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13, lineHeight: 18 }}>{nombre}</Texto>
                 </Pressable>
               );
             })}

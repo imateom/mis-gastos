@@ -1,5 +1,5 @@
-const VERSION = 'gastos-7d7b7552cd9b';
-const ARCHIVOS = ["./","index.html","app.js","manifest.json","icono-180.png","icono-512.png"];
+const VERSION = 'gastos-df826549b357';
+const ARCHIVOS = ["./","index.html","app.js","manifest.json","icono-180.png","icono-512.png","figtree.woff2"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS.map((a) => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k.startsWith('gastos-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 // La app abre siempre desde el teléfono; una versión nueva se descarga aparte y entra la próxima vez.
