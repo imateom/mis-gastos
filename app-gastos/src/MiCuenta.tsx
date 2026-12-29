@@ -12,7 +12,7 @@ import { useTema } from './tema';
 const CADA = [['semanal', 'Cada semana'], ['mensual', 'Cada mes'], ['trimestral', 'Cada trimestre'], ['anual', 'Cada año']] as const;
 const DESDE = [['30', '1 mes'], ['90', '3 meses'], ['365', '1 año'], ['1095', '3 años']] as const;
 const CERCA = ['correo', 'prueba', 'copia', 'cara', 'guardar'];
-type Abierta = 'gmail' | 'contrasena' | 'borrar' | null;
+type Abierta = 'gmail' | 'historial' | 'contrasena' | 'borrar' | null;
 function cuando(iso: string): string {
   const n = Date.parse(iso);
   return `${fechaCorta(hoyEcuador(n))}, ${new Date(n - 5 * 3600000).toISOString().slice(11, 16)}`;
@@ -49,6 +49,7 @@ export function MiCuenta({ onSalir, revisar, falla, traer, conectando }: { onSal
         {yo.gmail.leidos !== null ? <Aviso>{`Trayendo tus movimientos: ${yo.gmail.leidos} hasta ahora. Deja la app abierta.`}</Aviso> : null}
         {falla ? <Aviso error>{falla}</Aviso> : null}
         {traer ? <Boton onPress={traer}>Traer movimientos nuevos</Boton> : yo.gmail.conectado ? <Boton segundo ocupado={ocupado === 'revisar'} onPress={() => hacer('revisar', revisar)}>Revisar ahora</Boton> : null}
+        {yo.gmail.conectado && !DEMO && yo.gmail.leidos === null ? <Boton segundo onPress={() => { ponHace('365'); ver('historial'); }}>Traer más historial</Boton> : null}
         <Boton segundo onPress={() => ver('gmail')}>{yo.gmail.conectado ? 'Cambiar la conexión' : 'Conectar mi Gmail'}</Boton>
         {yo.sinLeer.length ? <View style={{ gap: 6 }}>
           <Texto fuerte>Correos que no supe leer</Texto>
@@ -127,6 +128,21 @@ export function MiCuenta({ onSalir, revisar, falla, traer, conectando }: { onSal
         })}>{conPrograma ? 'Conectar' : 'Conectar con Google'}</Boton>
         {hayGoogle() ? <Boton segundo onPress={() => { ponError(null); usarPrograma(!conPrograma); }}>{conPrograma ? 'Usar el botón de Google' : 'Ya tengo el programa de Gmail'}</Boton> : null}
         {yo.gmail.conectado && !DEMO ? <Boton segundo onPress={() => hacer('quitar', async () => { await motor().desconectar(); abrir(null); })}>Dejar de recoger mis avisos</Boton> : null}
+      </Hoja>
+      <Hoja titulo="Traer más historial" abierta={abierta === 'historial'} onCerrar={() => abrir(null)}>
+        <Texto>{`${yo.gmail.desde ? `Ahora tienes movimientos desde el ${fechaCorta(yo.gmail.desde)}. ` : ''}Elige hasta dónde quieres ir. Lo que ya corregiste o anotaste se conserva.`}</Texto>
+        <Opciones lista={DESDE.slice(1)} valor={hace} onCambio={ponHace} />
+        <Texto talla="nota" suave>{yo.gmail.google ? 'Deja la app abierta mientras llegan. Si se corta, sigue donde quedó.' : '1 año puede tardar unos 15 minutos y 3 años cerca de una hora. Deja la app abierta y la pantalla encendida. Si se corta, sigue donde quedó.'}</Texto>
+        {mal}
+        <Boton ocupado={ocupado === 'historial'} onPress={() => hacer('historial', async () => {
+          const desde = sumarDias(hoyEcuador(), -Number(hace));
+          try { await motor().masAtras(desde); } catch (e) {
+            if ((e as { codigo?: string }).codigo !== 'permiso') throw e;
+            if (!(await darPermiso(desde))) return;
+          }
+          abrir(null);
+          void revisar();
+        })}>Traer</Boton>
       </Hoja>
       <Hoja titulo="Cambiar mi contraseña" abierta={abierta === 'contrasena'} onCerrar={() => abrir(null)}>
         <Campo rotulo="Contraseña actual" value={a} onChangeText={ponA} secureTextEntry autoComplete="current-password" />

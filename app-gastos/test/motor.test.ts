@@ -29,6 +29,21 @@ function gmail(buzon: AvisoGmail[], antes: (i: number) => Promise<void> | void =
 }
 const nada: Recoger = async (_f, c) => ({ cursor: c ?? '', faltan: false });
 
+test('traer más historial usa la misma conexión y conserva lo corregido', async () => {
+  const buzon = [aviso(compra), aviso(ej.dinersCompra), aviso(ej.jaPagos), aviso(ej.picTarjeta)], g = gmail(buzon);
+  let d: Datos = datosNuevos(ej.YO);
+  const m = new Motor(d, async (x) => { d = structuredClone(x); }, g.recoger);
+  await assert.rejects(m.masAtras('2025-01-01'), /conecta/);
+  await m.conectar(FUENTE, '2026-09-01'); await m.revisar();
+  const id = Object.keys(d.movimientos)[0], n = Object.keys(d.movimientos).length;
+  await m.corregir(id, 'interno');
+  await assert.rejects(m.masAtras('2026-10-01'), /Ya tienes/);
+  await m.masAtras('2025-12-28'); await m.revisar();
+  assert.equal(g.desdes.filter((x) => x === '2025-12-28').length, 1);
+  assert.deepEqual([d.fuente, d.desde, d.correcciones[id], Object.keys(d.movimientos).length], [FUENTE, '2025-12-28', 'interno', n]);
+  assert.equal(m.yo().gmail.desde, '2025-12-28');
+});
+
 test('del aviso del banco al reporte', async () => {
   const buzon = [aviso(compra), aviso(ej.dinersCompra), aviso(ej.jaPagos), aviso(ej.jepFaster), aviso(ej.picTarjeta), aviso(ej.titPago), aviso(ej.titCompra), aviso(ej.titAnula),
     aviso(ej.picCodigo), aviso(ej.dinersCompra, 'fail'), aviso({ de: ej.picT1.de, asunto: 'Algo nuevo', texto: 'Plantilla que no existe' })];

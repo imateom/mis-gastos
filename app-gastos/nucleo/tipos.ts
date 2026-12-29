@@ -62,7 +62,7 @@ export interface Reporte {
 export interface Yo {
   nombre: string;
   cuentasPropias: string[];
-  gmail: { conectado: boolean; /** Con el botón de Google, y qué cuenta. Null si usa el programa de Gmail. */ google: string | null; revisado: string | null; ultimoAviso: string | null; leidos: number | null };
+  gmail: { conectado: boolean; /** Con el botón de Google, y qué cuenta. Null si usa el programa de Gmail. */ google: string | null; /** Desde qué día hay movimientos. */ desde: string | null; revisado: string | null; ultimoAviso: string | null; leidos: number | null };
   sinLeer: { de: string; asunto: string; recibido: string }[];
   /** Cada cuánto llega el reporte a su Gmail; vacío si está apagado. */
   correo: Frecuencia[];

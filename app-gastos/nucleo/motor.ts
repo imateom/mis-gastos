@@ -117,7 +117,7 @@ export class Motor {
     const d = this.datos;
     return {
       nombre: d.nombre, cuentasPropias: d.cuentasPropias,
-      gmail: { conectado: !!d.fuente, google: d.fuente && !esPrograma(d.fuente) ? d.fuente.google : null, revisado: d.revisado, ultimoAviso: d.ultimoAviso, leidos: this.leidos },
+      gmail: { conectado: !!d.fuente, google: d.fuente && !esPrograma(d.fuente) ? d.fuente.google : null, desde: this.primero(), revisado: d.revisado, ultimoAviso: d.ultimoAviso, leidos: this.leidos },
       sinLeer: Object.values(d.sinLeer).sort((a, b) => b.recibido.localeCompare(a.recibido)).slice(0, 20),
       correo: d.correo ?? [], fallaCorreo: this.fallaCorreo,
       sinCopia: Object.values(d.manuales ?? {}).filter((g) => !d.respaldado || g.cambiado > d.respaldado).length,
@@ -210,6 +210,18 @@ export class Motor {
     // Con el botón de Google nadie deja el reporte en el buzón.
     if (!esPrograma(f) && this.datos.correo?.length) await this.cambiar(() => ({ correo: [] }));
     this.mandado = '';
+  }
+  /** El día elegido o, si es anterior, el del movimiento más antiguo. */
+  private primero(): string | null {
+    const { desde, movimientos } = this.datos;
+    return Object.values(movimientos).reduce<string | null>((a, m) => (!a || m.fecha < a ? m.fecha : a), desde ?? null);
+  }
+  /** Con la misma conexión, vuelve a leer desde un día anterior. Lo que ya está y lo corregido se conserva. */
+  async masAtras(desde: string): Promise<void> {
+    const { fuente } = this.datos, ya = this.primero();
+    if (!fuente) throw new Error('Primero conecta tu Gmail.');
+    if (ya && desde >= ya) throw new Error('Ya tienes movimientos desde antes de esa fecha. Elige más tiempo.');
+    await this.conectar(fuente, desde);
   }
   async desconectar(): Promise<void> {
     if (this.datos.correo?.length) await this.elegirCorreo([]);
