@@ -1,0 +1,24 @@
+/home/runner/.android:
+total 36
+drwxr-xr-x  2 runner runner 4096 Dec 29 04:04 .
+drwxr-x--- 19 runner runner 4096 Dec 29 04:04 ..
+-rw-r--r--  1 runner runner   45 Dec 29 04:04 adb.5037
+-rwxrwxrwx  1 runner runner 1704 Dec 29 04:04 adbkey
+-rw-r--r--  1 runner runner  127 Dec 29 04:01 analytics.settings
+-rw-r--r--  1 runner runner 5010 Dec 29 04:04 emu-last-feature-flags.protobuf
+-rw-r--r--  1 runner runner   67 Dec 29 04:04 emu-update-last-check.ini
+-rwxr-xr-x  1 runner runner  171 Dec 29 04:04 modem-nv-ram-5554
+
+/home/runner/.config/.android:
+total 12
+drwxr-xr-x 3 runner runner 4096 Dec 29 04:01 .
+drwxr-xr-x 5 runner runner 4096 Dec 29 04:01 ..
+drwxr-xr-x 2 runner runner 4096 Dec 29 04:01 cache
+
+/home/runner/avd:
+total 16
+drwxr-xr-x  3 runner runner 4096 Dec 29 04:04 .
+drwxr-x--- 19 runner runner 4096 Dec 29 04:04 ..
+drwxr-xr-x  4 runner runner 4096 Dec 29 04:04 t.avd
+-rw-r--r--  1 runner runner   69 Dec 29 04:04 t.ini
+crw-rw-rw- 1 root kvm 10, 232 Dec 29 04:04 /dev/kvm
