@@ -65,7 +65,7 @@ def campo(i, t):
 def estado(x): di(x, '|', arriba(), '| pid', sh(f'pidof {APP}').strip(), '|', [a['text'] or a['content-desc'] for a in nodos() if a['text'] or a['content-desc']][:45])
 def dentro(): return APP in arriba()
 def reabre():
-    abre(); time.sleep(4)
+    abre(); ve('Olvid|Anotar efectivo|Cerrar', 30)
     if busca('Olvid'): campo(0, 'secreta-larga'); cierra_teclado(); toca(exacto('Entrar')); ve('Anotar efectivo')
 def anota(monto, que, cerrar):
     di('--- anotar', monto, que, 'cerrando el teclado con Atras' if cerrar else 'sin cerrar el teclado')
@@ -113,6 +113,12 @@ def video():
     sh('pkill -INT screenrecord'); p.wait(30); time.sleep(2); adb('pull', '/sdcard/v.mp4', R + '/recorrido.mp4')
 sh('input keyevent 82'); sh('settings put secure show_ime_with_hard_keyboard 1'); di('android', sh('getprop ro.build.version.release').strip(), sh('getprop persist.sys.locale').strip(), sh('date').strip())
 sh('settings put global sysui_demo_allowed 1'); sh('logcat -c')
-sh('logcat -G 16M'); paso(real)
+sh('logcat -G 16M')
+# En el primer arranque Google Play se actualiza y Android cierra las apps que usan sus servicios: se apaga antes de probar.
+for k in range(30):
+    if 'disabled' in sh('pm disable-user --user 0 com.android.vending'): break
+    time.sleep(3)
+di('Play apagado', k); time.sleep(100)
+paso(real)
 di('FIN'); t = sh('logcat -d -v time')
 open(R + '/logcat.txt', 'w').write('\n'.join(l for l in t.splitlines() if re.search(r'misgastos|FATAL|E/AndroidRuntime|Capacitor|WIN DEATH|lowmemory|am_crash|has died|F/DEBUG|F/libc|chromium', l))[-400000:])
