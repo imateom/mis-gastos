@@ -72,3 +72,26 @@ export function cuidarAlto(): void {
     for (const [e, y, x] of lugares) { e.scrollTop = y; e.scrollLeft = x; }
   }, 300));
 }
+
+/** Las ventanas abiertas, la última arriba. Atrás (el botón de Android o el gesto) cierra una antes de cambiar de pantalla. */
+const ventanas: (() => void)[] = [];
+let propios = 0;
+export function alAbrirVentana(cerrar: () => void): () => void {
+  if (process.env.EXPO_PUBLIC_DEMO === '1') return () => {};
+  ventanas.push(cerrar);
+  history.pushState(null, '');
+  return () => {
+    const i = ventanas.lastIndexOf(cerrar);
+    if (i < 0) return; // la cerró Atrás
+    ventanas.splice(i, 1);
+    propios++;
+    history.back();
+  };
+}
+/** true si ese Atrás era de una ventana y la pantalla no debe cambiar. */
+export function atrasDeVentana(): boolean {
+  if (propios) { propios--; return true; }
+  const cerrar = ventanas.pop();
+  cerrar?.();
+  return !!cerrar;
+}

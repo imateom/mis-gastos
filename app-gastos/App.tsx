@@ -5,7 +5,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Entrar } from './src/Entrar';
 import { MiCuenta } from './src/MiCuenta';
 import { Inicio, Movimientos, Reportes, type Filtro } from './src/Pantallas';
-import { faltaAlto, pintarFondo } from './src/navegador';
+import { atrasDeVentana, capacitor, esApk, faltaAlto, pintarFondo } from './src/navegador';
 import { Icono, Texto, s } from './src/piezas';
 import { DEMO, darPermiso, entrada, motor, revisar as buscar } from './src/telefono';
 import { useTema } from './src/tema';
@@ -30,7 +30,9 @@ function Contenido() {
   };
   useEffect(() => {
     if (DEMO) return;
-    const atras = () => ponParte('inicio');
+    const atras = () => { if (!atrasDeVentana()) ponParte('inicio'); };
+    // La franja del reloj es vino en claro y en oscuro: los íconos van claros.
+    if (esApk()) void capacitor()!.nativePromise('SystemBars', 'setStyle', { bar: 'StatusBar', style: 'DARK' }).catch(() => {});
     addEventListener('popstate', atras);
     return () => removeEventListener('popstate', atras);
   }, []);
@@ -86,7 +88,7 @@ function Contenido() {
             {PARTES.map(([id, nombre, icono]) => {
               const viva = id === parte, color = viva ? c.marca : c.tinta2;
               return (
-                <Pressable key={id} accessibilityRole="tab" accessibilityLabel={nombre} accessibilityState={{ selected: viva }} onPress={() => ir(id)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
+                <Pressable key={id} accessibilityRole="tab" accessibilityLabel={nombre} accessibilityState={{ selected: viva }} onPress={() => ir(id)} style={{ flexGrow: 1, flexBasis: 0, minWidth: 'min-content' as unknown as number, alignItems: 'center', paddingVertical: 8, gap: 2 }}>
                   <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: viva ? c.viva : undefined }}><Icono n={icono} color={color} /></View><Texto fuerte={viva} color={color} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 13, lineHeight: 18 }}>{nombre}</Texto>
                 </Pressable>
               );
