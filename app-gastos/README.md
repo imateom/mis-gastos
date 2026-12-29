@@ -46,3 +46,11 @@ El APK necesita Node 24, Java 21, el SDK de Android (`ANDROID_HOME`) y la firma 
 
 - Probar en un Android físico.
 - Lector de estados de cuenta en PDF.
+
+## Conectar con Google
+
+- `src/google.ts` pide el permiso y `nucleo/gmail.ts` lee los avisos. El botón aparece solo si hay identificador de Google (`ID` en `src/google.ts`; para probar, `EXPO_PUBLIC_GOOGLE_ID`).
+- Web: se va a la página de Google y se vuelve con un permiso de una hora. La llave de los datos espera en el teléfono hasta 15 minutos y se borra al volver o al abrir la app.
+- APK: `Google.java` pide el permiso a Android, que lo reconoce por el nombre del paquete y la firma.
+- Quien ya usa el programa de Gmail (`Codigo.gs`) sigue igual. El reporte por correo solo existe con ese programa.
+- `public/acerca.html`, `privacidad.html` y `condiciones.html` son las páginas que Google exige para publicar el registro.

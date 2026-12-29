@@ -3,17 +3,30 @@ import { programarReportes } from '../../lector-avisos/src/reportes';
 import { recoger } from '../../lector-avisos/src/recoger';
 import { Cajon, abrir, abrirCon, crearLlave, desenvolver, envolver, leerCopia, sellar, type Llave, type Sellado } from '../nucleo/boveda';
 import { hoyEcuador } from '../nucleo/fechas';
+import { FaltaPermiso, leerGmail } from '../nucleo/gmail';
+import { comprobarCorreo, delApk, descartarPermiso, irAGoogle, olvidarPermiso, permisoListo, permisoVigente, recibir, vuelveDeGoogle, type Vuelta } from './google';
+import { esApk } from './navegador';
 import { borrarSecreto, crearSecreto, pedirSecreto, puedeCara } from './cara';
-import { Motor, PERSONA, datosNuevos, type Datos, type Recoger } from '../nucleo/motor';
+import { Motor, PERSONA, datosNuevos, esPrograma, type Datos, type Recoger } from '../nucleo/motor';
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 
 const cajon = new Cajon();
 const deGmail: Recoger = async (fuente, cursor, desde, almacen) => {
-  const r = await recoger(fuente, cursor, desde);
+  const r = esPrograma(fuente) ? await recoger(fuente, cursor, desde) : await conPermiso(fuente.google, (p) => leerGmail(p, cursor, desde));
   for (const a of r.avisos) await procesarAviso(a, PERSONA, almacen);
   return r;
 };
+
+/** Android puede entregar un permiso vencido: se descarta y se pide otro una vez. */
+async function conPermiso<R>(correo: string, f: (permiso: string) => Promise<R>): Promise<R> {
+  try { return await f(await permisoListo(correo)); } catch (e) {
+    if (!(e instanceof FaltaPermiso)) throw e;
+    await descartarPermiso();
+    if (!esApk()) throw e;
+    return f(await permisoListo(correo));
+  }
+}
 
 /** Lo que terminaba de guardar la sesión anterior; nadie lee ni escribe antes de que acabe. */
 let cerrando: Promise<void> = Promise.resolve();
@@ -79,8 +92,53 @@ export const entrada = {
     try { llave = await desenvolver(a, secreto); datos = await abrirCon(s, llave); } catch { throw new Error('Entra con tu contraseña y vuelve a activar este acceso en Mi cuenta.'); }
     poner(datos, llave);
   },
-  salir() { if (actual) cerrando = actual.motor.cerrar(); actual = null; },
+  /** Al volver de la página de Google se entra con la llave que quedó esperando. Siempre se borra, sirva o no. */
+  async volver(): Promise<{ dentro: boolean; falla: string | null }> {
+    if (DEMO) return { dentro: false, falla: null };
+    const v = await cajon.tomarVuelta<Vuelta>().catch(() => null);
+    if (!vuelveDeGoogle) return { dentro: false, falla: null };
+    const { propia, falla } = recibir(v), s = propia ? await cajon.leer() : null;
+    if (!v || !s) return { dentro: false, falla };
+    try { poner(await abrirCon(s, v.llave), v.llave); } catch { return { dentro: false, falla }; }
+    if (!falla) pendiente = v.conectar ?? {};
+    return { dentro: true, falla };
+  },
+  salir() { if (actual) cerrando = actual.motor.cerrar(); actual = null; pendiente = null; olvidarPermiso(); },
 };
+
+/** Lo que faltaba hacer al volver de Google: conectar la cuenta o solo comprobar que es la misma. */
+let pendiente: { desde?: string } | null = null;
+
+/** Busca avisos nuevos. Si se vuelve de dar el permiso, primero termina de conectar. */
+export async function revisar(): Promise<void> {
+  const m = motor(), p = pendiente;
+  pendiente = null;
+  // Si se cortó el internet justo al volver, se termina en la próxima revisión.
+  if (p) try { await enlazar(p.desde ?? null); } catch (e) { if (permisoVigente()) pendiente = p; throw e; }
+  await m.revisar();
+}
+async function enlazar(desde: string | null) {
+  const m = motor(), antes = m.yo().gmail.google;
+  const correo = await comprobarCorreo(await permisoListo(antes), desde ? null : antes);
+  if (desde) await m.conectar({ google: correo }, desde);
+}
+
+/** Pide el permiso. Con `desde`, conecta la cuenta; sin él, solo lo renueva. En la web la app se va a Google y vuelve sola; responde false. */
+export async function darPermiso(desde: string | null): Promise<boolean> {
+  const yo = actual;
+  if (!yo?.llave) throw new Error('La demostración no se conecta a Gmail.');
+  const correo = desde ? null : yo.motor.yo().gmail.google;
+  if (esApk()) {
+    await delApk(correo, true);
+    await enlazar(desde);
+    return true;
+  }
+  if (!navigator.onLine) throw new Error('No hay internet. Conéctate e intenta otra vez.');
+  const estado = crypto.randomUUID();
+  await yo.motor.enFila(async () => { await cajon.dejarVuelta({ estado, hasta: Date.now() + 15 * 60000, llave: yo.llave!, conectar: desde ? { desde } : null } satisfies Vuelta); });
+  irAGoogle(estado, correo);
+  return false;
+}
 
 export async function cambiarContrasena(antes: string, nueva: string) {
   if (DEMO) throw new Error('La demostración no guarda contraseñas.');

@@ -10,8 +10,8 @@ if (!paquete || otros.length) throw new Error('Se esperaba un solo archivo de c√
 renameSync(join(js, paquete), join(dir, 'app.js'));
 for (const x of ['_expo', 'metadata.json', 'favicon.ico']) rmSync(join(dir, x), { recursive: true, force: true });
 
-// Aunque algo malo entrara en la app, el navegador solo la deja hablar con Google Apps Script.
-const politica = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'";
+// Aunque algo malo entrara en la app, el navegador solo la deja hablar con Google.
+const politica = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://gmail.googleapis.com; base-uri 'none'; form-action 'none'";
 let html = readFileSync(join(dir, 'index.html'), 'utf8')
   .replace(/<script src="[^"]*_expo[^"]*"[^>]*><\/script>/, '<script src="app.js" defer></script>')
   .replace(/<link rel="icon"[^>]*>/, '<link rel="icon" href="icono-180.png">')

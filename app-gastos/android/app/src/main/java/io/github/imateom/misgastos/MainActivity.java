@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(Huella.class);
+        registerPlugin(Google.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Atrás vuelve a Inicio, como en la web; desde Inicio deja la app sin cerrarla.

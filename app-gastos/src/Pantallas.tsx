@@ -16,9 +16,9 @@ import { dinero, mayuscula, useTema } from './tema';
 const enCurso = (t: Tramo, hoy: string) => hoy >= t.desde && hoy < t.hasta;
 
 export type Filtro = 'todo' | 'gasto' | 'tarjeta' | 'cajero' | 'interno' | 'entrada' | 'revisar';
-export interface Ir { (a: 'movimientos' | 'cuenta', filtro?: Filtro, tarjeta?: string): void }
+export interface Ir { (a: 'movimientos' | 'cuenta', filtro?: Filtro, tarjeta?: string | null, conGmail?: boolean): void }
 
-export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; falla: string | null }) {
+export function Inicio({ ir, conectado, falla, traer }: { ir: Ir; conectado: boolean; falla: string | null; traer: (() => void) | null }) {
   const c = useTema(), hoy = hoyEcuador(), mes = tramo('mes', hoy);
   const r = motor().reporte('mes', mes, hoy), l = motor().movimientos(mes);
   const [abierto, abrir] = useState<Vista | null>(null);
@@ -45,7 +45,8 @@ export function Inicio({ ir, conectado, falla }: { ir: Ir; conectado: boolean; f
         </View>
         {leidos !== null ? <Aviso>{`Trayendo tus movimientos: ${leidos} hasta ahora. Deja la app abierta.`}</Aviso> : null}
         {falla ? <Aviso error>{falla}</Aviso> : null}
-        {conectado ? null : <Aviso onPress={() => ir('cuenta')}>Conecta tu Gmail para que lleguen tus movimientos.</Aviso>}
+        {traer ? <Boton segundo icono="entrada" onPress={traer}>Traer movimientos nuevos</Boton> : null}
+        {conectado ? null : <Aviso onPress={() => ir('cuenta', 'todo', null, true)}>Conecta tu Gmail para que lleguen tus movimientos.</Aviso>}
         {dudosas.length ? <Aviso onPress={() => ver(true)}>{dudosas.length === 1 ? 'Hay 1 movimiento marcado como gasto que parece ser entre tus cuentas. Tócalo para revisarlo.' : `Hay ${dudosas.length} movimientos marcados como gasto que parecen ser entre tus cuentas. Tócalo para revisarlos.`}</Aviso> : null}
         {sinCopia >= 10 ? <Aviso onPress={() => ir('cuenta')}>{`Tienes ${sinCopia} gastos anotados sin copia de seguridad. Tócalo para guardarla.`}</Aviso> : null}
       </View>
