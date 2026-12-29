@@ -1,0 +1,29 @@
+android 14 es-EC Mon Dec 28 23:36:27 -05 2026
+Play apagado 1
+instala /tmp/real.apk 0 Performing Streamed Install
+Success 
+crea cuenta: True
+--- anotar 2,75 jugo sin cerrar el teclado
+  + 0 dentro: True
+  + 1 dentro: True
+  + 2 dentro: True
+  + 3 dentro: True
+tras Guardar | topResumedActivity=ActivityRecord{9dada3a u0 io.github.imateom.misgastos/.MainActivity t10} | pid 7640 | ['Mis gastos', 'Gastaste en diciembre', 'Hoy $2,75', '$2,75', 'Todavía no hay datos completos del mes anterior', 'Diciembre va en $2,75', 'Anotar efectivo', 'Conecta tu Gmail para que lleguen tus movimientos.', 'Lo último', 'Jugo Efectivo $2,75', 'Ver todos', 'No cuenta como gasto', 'Entre mis cuentas', '$0,00', 'Pagos de mis tarjetas', 'Las compras ya se contaron', '$0,00', 'Dinero que recibí', '$0,00', 'Inicio', 'Movimientos', 'Reportes', 'Mi cuenta']
+anota jugo : True
+--- anotar 1,50 pan cerrando el teclado con Atras
+tras cerrar teclado 1, dentro: True
+tras cerrar teclado 2, dentro: True
+  + 0 dentro: True
+  + 1 dentro: True
+  + 2 dentro: True
+  + 3 dentro: True
+tras Guardar | topResumedActivity=ActivityRecord{9dada3a u0 io.github.imateom.misgastos/.MainActivity t10} | pid 7640 | ['Mis gastos', 'Gastaste en diciembre', 'Hoy $4,25', '$4,25', 'Todavía no hay datos completos del mes anterior', 'Diciembre va en $4,25', 'Anotar efectivo', 'Conecta tu Gmail para que lleguen tus movimientos.', 'Lo último', 'Jugo Efectivo $2,75', 'Pan Efectivo $1,50', 'Ver todos', 'No cuenta como gasto', 'Entre mis cuentas', '$0,00', 'Pagos de mis tarjetas', 'Las compras ya se contaron', '$0,00', 'Dinero que recibí', '$0,00', 'Inicio', 'Movimientos', 'Reportes', 'Mi cuenta']
+anota pan : True
+--- atras desde Reportes
+dentro: True en Inicio: True
+--- atras con detalle abierto en Inicio
+despues | topResumedActivity=ActivityRecord{b12613a u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t9} | pid 7640 | ['Lun, 28 dic', 'Gmail', 'Fotos', 'YouTube', 'Pantalla principal', 'Teléfono', 'Mensajes', 'Chrome', 'Mis gastos', 'Buscar', 'App de Google', 'Búsqueda por voz', 'Google\xa0Lens']
+--- atras con detalle abierto en Movimientos
+despues | topResumedActivity=ActivityRecord{9dada3a u0 io.github.imateom.misgastos/.MainActivity t10} | pid 7640 | ['Mis gastos', 'Gastaste en diciembre', 'Hoy $4,25', '$4,25', 'Todavía no hay datos completos del mes anterior', 'Diciembre va en $4,25', 'Anotar efectivo', 'Conecta tu Gmail para que lleguen tus movimientos.', 'Lo último', 'Jugo Efectivo $2,75', 'Pan Efectivo $1,50', 'Ver todos', 'No cuenta como gasto', 'Entre mis cuentas', '$0,00', 'Pagos de mis tarjetas', 'Las compras ya se contaron', '$0,00', 'Dinero que recibí', '$0,00', 'Inicio', 'Movimientos', 'Reportes', 'Mi cuenta', 'Cerrar', 'Gasto en efectivo', 'Cerrar', '¿Cuánto?', '2,75', '¿En qué?', 'Jugo', '¿Cuándo?', 'Hoy', 'Ayer', 'Otro día', 'Guardar', 'Borrar', 'Si sacaste ese dinero de un cajero en los últimos 31 días, se descuenta de ese retiro y no se cuenta dos veces.']
+datos siguen tras cerrar la app: True True
+FIN
