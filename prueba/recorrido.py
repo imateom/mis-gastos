@@ -51,27 +51,35 @@ def paso(f):
     try: f()
     except Exception as e: di('ERROR', f.__name__, repr(e)); foto('error')
 
+def instala(x):
+    for k in range(12):
+        r = subprocess.run(['adb', 'install', '-r', x], capture_output=True, text=True, timeout=120); di('instala', x, k, r.stdout.strip()[-200:], r.stderr.strip()[-300:])
+        if 'Success' in r.stdout: return
+        time.sleep(10)
+def arriba(): return ' '.join(sh('dumpsys activity activities | grep -m1 -i resumed').split())[:120]
 def real():
-    di(adb('install', '-r', '/tmp/real.apk').strip()); abre(); di('abre:', ve('Empezar', 60)); foto('real-primera-vez')
+    instala('/tmp/real.apk'); abre(); di('abre:', ve('Empezar', 60)); foto('real-primera-vez')
     escribe(0, 'Ana%sPerez'); foto('real-teclado'); cierra_teclado(); escribe(1, 'secreta-larga'); cierra_teclado(); escribe(2, 'secreta-larga'); cierra_teclado()
     toca(exacto('Empezar')); di('crea cuenta:', ve('Anotar efectivo')); foto('real-inicio-vacio')
     toca('Anotar efectivo'); time.sleep(1); escribe(0, '1,50'); foto('real-anotar-teclado'); cierra_teclado(); escribe(1, 'pan'); cierra_teclado(); foto('real-anotar')
     toca(exacto('Guardar')); di('anota:', ve(r'1,50')); foto('real-anotado')
     tab('Reportes'); sh('input keyevent 4'); time.sleep(1.5); di('atras vuelve a Inicio:', ve('Anotar efectivo', 8))
+    toca(exacto('Pan')); time.sleep(1); foto('real-detalle'); sh('input keyevent 4'); time.sleep(3); di('atras con detalle abierto en Inicio, queda:', arriba()); foto('real-atras-detalle-inicio')
+    abre(); time.sleep(4); foto('real-vuelve-a-abrir')
+    if busca('Cuenta como|Borrar este'): toca(exacto('Cerrar'), 5, abajo=False)
+    tab('Movimientos'); toca(exacto('Pan')); time.sleep(1); sh('input keyevent 4'); time.sleep(3); di('atras con detalle abierto en Movimientos, queda:', arriba()); foto('real-atras-detalle-movimientos')
+    abre(); time.sleep(3); tab('Mi cuenta'); foto('real-mi-cuenta'); toca('Conectar', 8); foto('real-conectar')
     sh(f'am force-stop {APP}'); abre(); di('pide contrasena:', ve('Olvid', 30)); foto('real-entrar'); escribe(0, 'secreta-larga'); cierra_teclado(); toca(exacto('Entrar')); di('datos siguen:', ve('1,50', 20))
     di(adb('uninstall', APP).strip())
 
 def entra(): abre(); ve(exacto('Entrar'), 60); toca(exacto('Entrar')); di('demo dentro:', ve('Anotar efectivo'))
 def demo():
-    di(adb('install', '-r', '/tmp/demo.apk').strip()); entra(); time.sleep(1); foto('inicio')
+    instala('/tmp/demo.apk'); entra(); time.sleep(1); foto('inicio')
     desliza(); foto('inicio-2'); desliza(); foto('inicio-3')
     tab('Movimientos'); foto('movimientos'); toca('SUPERMERCADO', baja=3); foto('detalle'); sh('input keyevent 4'); time.sleep(1); foto('detalle-tras-atras')
     if not busca('Anotar efectivo'): abre(); time.sleep(2); toca('Cerrar', 5)
     tab('Reportes'); foto('reportes'); desliza(); foto('reportes-calendario'); desliza(); foto('reportes-3')
-    toca('Pasar este reporte', baja=4); time.sleep(1); foto('excel'); toca('Cerrar', 5)
-    tab('Reportes')
-    for _ in range(4): sh('input swipe 540 700 540 1900 200')
-    time.sleep(1); toca(exacto('Trimestre')); desliza(); foto('reportes-trimestre')
+    sh(f'am force-stop {APP}'); entra(); tab('Reportes'); toca(exacto('Trimestre')); desliza(); foto('reportes-trimestre')
     tab('Mi cuenta'); foto('mi-cuenta'); desliza(1100); foto('mi-cuenta-2')
 def oscuro():
     sh('cmd uimode night yes'); sh(f'am force-stop {APP}'); entra(); time.sleep(1); foto('oscuro-inicio')
