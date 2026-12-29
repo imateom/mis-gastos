@@ -1,0 +1,54 @@
+android 14 es-EC Mon Dec 28 23:53:55 -05 2026
+Play apagado 1
+instala /tmp/real.apk 0 Performing Streamed Install
+Success 
+abre: True
+BARRA claro-crear fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1032 0 abajo (250, 250, 250)
+BARRA claro-teclado-crear fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1032 0 abajo (241, 240, 247)
+crea cuenta: True
+--- anotar 2,75 jugo sin cerrar el teclado
+  + 0 dentro: True
+  + 1 dentro: True
+  + 2 dentro: True
+  + 3 dentro: True
+tras Guardar | topResumedActivity=ActivityRecord{33c8d3f u0 io.github.imateom.misgastos/.MainActivity t8} | pid 7572 | ['Mis gastos', 'Gastaste en diciembre', 'Hoy $2,75', '$2,75', 'Todavía no hay datos completos del mes anterior', 'Diciembre va en $2,75', 'Anotar efectivo', 'Conecta tu Gmail para que lleguen tus movimientos.', 'Lo último', 'Jugo Efectivo $2,75', 'Ver todos', 'No cuenta como gasto', 'Entre mis cuentas', '$0,00', 'Pagos de mis tarjetas', 'Las compras ya se contaron', '$0,00', 'Dinero que recibí', '$0,00', 'Inicio', 'Movimientos', 'Reportes', 'Mi cuenta']
+anota jugo : True
+--- anotar 1,50 pan cerrando el teclado con Atras
+tras cerrar teclado 1, dentro: True
+tras cerrar teclado 2, dentro: True
+  + 0 dentro: True
+  + 1 dentro: True
+  + 2 dentro: True
+  + 3 dentro: True
+tras Guardar | topResumedActivity=ActivityRecord{33c8d3f u0 io.github.imateom.misgastos/.MainActivity t8} | pid 7572 | ['Mis gastos', 'Gastaste en diciembre', 'Hoy $4,25', '$4,25', 'Todavía no hay datos completos del mes anterior', 'Diciembre va en $4,25', 'Anotar efectivo', 'Conecta tu Gmail para que lleguen tus movimientos.', 'Lo último', 'Jugo Efectivo $2,75', 'Pan Efectivo $1,50', 'Ver todos', 'No cuenta como gasto', 'Entre mis cuentas', '$0,00', 'Pagos de mis tarjetas', 'Las compras ya se contaron', '$0,00', 'Dinero que recibí', '$0,00', 'Inicio', 'Movimientos', 'Reportes', 'Mi cuenta']
+anota pan : True
+ATRAS Inicio detalle | se abrio: True | sigue en la app: True | hoja abierta: False
+ATRAS Inicio anotar | se abrio: True | sigue en la app: True | hoja abierta: False
+queda en Inicio | topResumedActivity=ActivityRecord{33c8d3f u0 io.github.imateom.misgastos/.MainActivity t8} | pid 7572 | ['Mis gastos', 'Gastaste en diciembre', 'Hoy $4,25', '$4,25', 'Todavía no hay datos completos del mes anterior', 'Diciembre va en $4,25', 'Anotar efectivo', 'Conecta tu Gmail para que lleguen tus movimientos.', 'Lo último', 'Jugo Efectivo $2,75', 'Pan Efectivo $1,50', 'Ver todos', 'No cuenta como gasto', 'Entre mis cuentas', '$0,00', 'Pagos de mis tarjetas', 'Las compras ya se contaron', '$0,00', 'Dinero que recibí', '$0,00', 'Inicio', 'Movimientos', 'Reportes', 'Mi cuenta']
+ATRAS Movimientos detalle | se abrio: True | sigue en la app: True | hoja abierta: False
+ATRAS Movimientos anotar | se abrio: True | sigue en la app: True | hoja abierta: False
+queda en Movimientos | topResumedActivity=ActivityRecord{33c8d3f u0 io.github.imateom.misgastos/.MainActivity t8} | pid 7572 | ['Mis gastos', 'Movimientos', 'Buscar', 'Anterior', 'Diciembre 2026', 'Siguiente', 'Todo', 'Gastos', 'Tarjetas', 'Cajero', 'Entre mis cuentas', 'Recibido', 'Por revisar', 'Anotar efectivo', 'Pasar a Excel', 'Lunes 28 de diciembre', 'Gasto $4,25', 'Jugo Efectivo $2,75', 'Pan Efectivo $1,50', 'Inicio', 'Movimientos', 'Reportes', 'Mi cuenta']
+atras sin hoja en Movimientos: en Inicio True
+mismo proceso, sin cierres: True 7572
+claro dentro True
+BARRA claro-inicio fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1061 0 abajo (250, 250, 250)
+BARRA claro-inicio-desplazado fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1035 0 abajo (250, 250, 250)
+BARRA claro-movimientos fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1035 0 abajo (250, 250, 250)
+BARRA claro-hoja fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1035 0 abajo (250, 250, 250)
+BARRA claro-hoja-teclado fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1035 0 abajo (241, 240, 247)
+BARRA claro-reportes fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1035 0 abajo (250, 250, 250)
+BARRA claro-reportes-desplazado fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1035 0 abajo (250, 250, 250)
+BARRA claro-cuenta fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1035 0 abajo (250, 250, 250)
+oscuro dentro True
+BARRA oscuro-inicio fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1031 0 abajo (48, 48, 48)
+BARRA oscuro-inicio-desplazado fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1031 0 abajo (48, 48, 48)
+BARRA oscuro-movimientos fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1031 0 abajo (48, 48, 48)
+BARRA oscuro-hoja fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1031 0 abajo (48, 48, 48)
+BARRA oscuro-hoja-teclado fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1074 0 abajo (26, 27, 33)
+BARRA oscuro-reportes fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1074 0 abajo (48, 48, 48)
+BARRA oscuro-reportes-desplazado fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1074 0 abajo (48, 48, 48)
+BARRA oscuro-cuenta fondo [(90, 26, 59), (90, 26, 59)] pixeles claros/oscuros en la hora 1074 0 abajo (48, 48, 48)
+BARRA letra-1.3-inicio fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 1710 0 abajo (250, 250, 250)
+BARRA letra-1.3-pantalla-densa-inicio fondo [(122, 31, 75), (122, 31, 75)] pixeles claros/oscuros en la hora 2078 0 abajo (250, 250, 250)
+datos siguen: True
+FIN
