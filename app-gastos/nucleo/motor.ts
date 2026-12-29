@@ -7,7 +7,12 @@ import { MARGEN_DIAS, conEfectivo, resumir, nombreGasto, vistas, type Guardado }
 import { cuentasConocidas, type Conocida } from './ruta.ts';
 import type { Correccion, Reporte, Vista, Yo } from './tipos.ts';
 
-export interface Fuente { direccion: string; clave: string }
+/** El programa que la persona instaló en su Gmail. */
+export interface Programa { direccion: string; clave: string }
+/** O su cuenta de Google, con el permiso que da en el teléfono. */
+export interface Cuenta { google: string }
+export type Fuente = Programa | Cuenta;
+export const esPrograma = (f: Fuente | null): f is Programa => !!f && 'direccion' in f;
 
 /** Todo lo que la app guarda en el teléfono, de una sola persona. Se guarda siempre entero y cifrado. */
 export interface Datos {
@@ -43,7 +48,7 @@ export const datosNuevos = (nombre: string): Datos => ({
 export type Recoger = (f: Fuente, cursor: string | null, desde: string | null, a: Almacen) => Promise<{ cursor: string; faltan: boolean }>;
 
 /** Manda los totales y los gastos al programa de Gmail, que deja los reportes en el buzón de la persona. Sin frecuencias, los apaga. */
-export type Programar = (f: Fuente, frecuencias: Frecuencia[], totales: Totales[], probar?: boolean) => Promise<void>;
+export type Programar = (f: Programa, frecuencias: Frecuencia[], totales: Totales[], probar?: boolean) => Promise<void>;
 const PERIODO = { semanal: 'semana', mensual: 'mes', trimestral: 'trimestre', anual: 'anio' } as const;
 
 const PAGINAS = 400;
@@ -112,7 +117,7 @@ export class Motor {
     const d = this.datos;
     return {
       nombre: d.nombre, cuentasPropias: d.cuentasPropias,
-      gmail: { conectado: !!d.fuente, revisado: d.revisado, ultimoAviso: d.ultimoAviso, leidos: this.leidos },
+      gmail: { conectado: !!d.fuente, google: d.fuente && !esPrograma(d.fuente) ? d.fuente.google : null, revisado: d.revisado, ultimoAviso: d.ultimoAviso, leidos: this.leidos },
       sinLeer: Object.values(d.sinLeer).sort((a, b) => b.recibido.localeCompare(a.recibido)).slice(0, 20),
       correo: d.correo ?? [], fallaCorreo: this.fallaCorreo,
       sinCopia: Object.values(d.manuales ?? {}).filter((g) => !d.respaldado || g.cambiado > d.respaldado).length,
@@ -201,7 +206,9 @@ export class Motor {
     await this.enMarcha?.catch(() => {});
     await (this.enMarcha = this.ir(f, null, 1, desde).finally(() => { this.enMarcha = null; }));
     // El programa anterior seguiría mandando reportes viejos.
-    if (antes && antes.direccion !== f.direccion && this.datos.correo?.length) await this.programar(antes, [], []).catch(() => {});
+    if (esPrograma(antes) && !(esPrograma(f) && antes.direccion === f.direccion) && this.datos.correo?.length) await this.programar(antes, [], []).catch(() => {});
+    // Con el botón de Google nadie deja el reporte en el buzón.
+    if (!esPrograma(f) && this.datos.correo?.length) await this.cambiar(() => ({ correo: [] }));
     this.mandado = '';
   }
   async desconectar(): Promise<void> {
@@ -235,7 +242,7 @@ export class Motor {
   /** Primero se arregla el programa de Gmail y solo después se guarda: así la pantalla dice lo que de verdad pasa. */
   async elegirCorreo(frecuencias: Frecuencia[], hoy = hoyEcuador()): Promise<void> {
     const { fuente } = this.datos;
-    if (!fuente) throw new Error('Primero conecta tu Gmail.');
+    if (!esPrograma(fuente)) throw new Error('El reporte por correo necesita el programa de Gmail.');
     try { await this.programar(fuente, frecuencias, this.totales(frecuencias, hoy)); } catch (e) {
       // Si el programa ya no existe o cambió su clave, no hay nada que apagar.
       if (frecuencias.length || !['direccion', 'clave', 'version'].includes((e as { codigo?: string }).codigo ?? '')) throw e;
@@ -246,13 +253,13 @@ export class Motor {
   }
   async probarCorreo(hoy = hoyEcuador()): Promise<void> {
     const { fuente, correo } = this.datos;
-    if (!fuente || !correo?.length) throw new Error('Primero elige cada cuánto quieres el reporte.');
+    if (!esPrograma(fuente) || !correo?.length) throw new Error('Primero elige cada cuánto quieres el reporte.');
     await this.programar(fuente, correo, this.totales(correo, hoy), true);
   }
   /** Después de cada revisión. Si falla, los avisos ya quedaron guardados y se intenta la próxima vez. */
   async actualizarCorreo(hoy = hoyEcuador()): Promise<void> {
     const { fuente, correo } = this.datos;
-    if (!fuente || !correo?.length || this.cerrado) return;
+    if (!esPrograma(fuente) || !correo?.length || this.cerrado) return;
     const t = this.totales(correo, hoy), nuevo = JSON.stringify(t);
     if (nuevo === this.mandado) return;
     try { await this.programar(fuente, correo, t); this.mandado = nuevo; this.fallaCorreo = null; } catch (e) { this.fallaCorreo = (e as Error).message; }

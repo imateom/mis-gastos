@@ -112,12 +112,32 @@ export class Cajon {
       t.onabort = () => no(new Error('No se pudo guardar. Revisa si queda espacio en el teléfono.'));
     });
   }
+  /** Lo que se deja al ir a la página de Google. Se toma una sola vez: al leerlo se borra. */
+  async dejarVuelta(v: unknown): Promise<void> {
+    const db = await this.base();
+    return new Promise((si, no) => {
+      const t = db.transaction('caja', 'readwrite');
+      t.objectStore('caja').put(v, 'vuelta');
+      t.oncomplete = () => si();
+      t.onabort = () => no(new Error('No se pudo guardar. Revisa si queda espacio en el teléfono.'));
+    });
+  }
+  async tomarVuelta<V>(): Promise<V | null> {
+    const db = await this.base();
+    return new Promise((si, no) => {
+      const t = db.transaction('caja', 'readwrite'), caja = t.objectStore('caja'), r = caja.get('vuelta');
+      r.onsuccess = () => { if (r.result) caja.delete('vuelta'); };
+      t.oncomplete = () => si((r.result as V | undefined) ?? null);
+      t.onabort = () => no(t.error);
+    });
+  }
   async borrar(): Promise<void> {
     const db = await this.base();
     return new Promise((si, no) => {
       const t = db.transaction('caja', 'readwrite');
       t.objectStore('caja').delete('datos');
       t.objectStore('caja').delete('atajo');
+      t.objectStore('caja').delete('vuelta');
       t.oncomplete = () => { this.n = 0; si(); };
       t.onabort = () => no(t.error);
     });

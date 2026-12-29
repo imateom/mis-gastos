@@ -8,7 +8,7 @@ import { useTema } from './tema';
 
 type Modo = 'entrar' | 'crear' | 'restaurar' | 'instalar' | 'olvido';
 
-export function Entrar({ onEntrar }: { onEntrar: () => void }) {
+export function Entrar({ onEntrar, aviso }: { onEntrar: () => void; aviso: string | null }) {
   const c = useTema();
   const [modo, ponModo] = useState<Modo | null>(null), [ocupado, ocupar] = useState(false), [error, ponError] = useState<string | null>(null);
   const [clave, ponClave] = useState(DEMO ? 'demostracion' : ''), [otra, ponOtra] = useState(''), [nombre, ponNombre] = useState(''), [archivo, ponArchivo] = useState(''), [cara, ponCara] = useState(false);
@@ -32,6 +32,7 @@ export function Entrar({ onEntrar }: { onEntrar: () => void }) {
       <Texto talla="cifra" fuerte color={c.sobreCampo}>Mis gastos</Texto>
       <Texto color={c.sobreCampo2}>Tus bancos, tarjetas y efectivo en un solo lugar.</Texto>
     </View>}>
+      {aviso ? <Aviso error>{aviso}</Aviso> : null}
       {modo === 'instalar' ? <View style={{ gap: 14 }}>
         <Texto talla="sub" fuerte>Instálala en tu iPhone</Texto>
         <Texto>1. Abre esta página en Safari.</Texto>
